@@ -338,6 +338,8 @@ intégré d'Instagram d'abord**, portrait natif.
   visite (`appli`, `referent`, `lien` = ?src=, `invite`). PMC Publisher lit tout par la fonction
   `tb_pote` (`supabase/TABLEAU-APP-A-COLLER.sql`, test `outils/tableau.mjs`) ; ouvrir le jeu avec
   `?src=test` sort le téléphone des comptes de ce tableau.
+  Le partage sans ligue porte `?src=partage`, le lien du premier jeu `?src=premier-jeu`. La page
+  de liens du site écrit aussi dans `evenements` (`liens_vue`, `liens_clic`), lue par `tb_liens`.
 - **Banc d'essai du partage en story** : `public/story-test.html` (en ligne, PAS encore dans le
   jeu). Image 1080×1920 dessinée sur une vraie capture (`assets/story-fond.webp`, refaite par
   `DPR=3 ECRAN=i16 node outils/capture.mjs story`), lien de ligue copié dans le même geste que

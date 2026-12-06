@@ -1303,7 +1303,7 @@ async function partagerLigue(texte, texteSansLigue = "Viens jouer à « J'ai un 
   suivi("partage_ouvert", { depuis: ou() });
   const vraie = !!(ligue && !ligue.enAttente && !demo && ligue.code);
   const code = vraie ? ligue.code : "";
-  const url = vraie ? lienLigue(code) : (window.CONFIG.lienJeu || location.origin + location.pathname);
+  const url = vraie ? lienLigue(code) : `${window.CONFIG.lienJeu || location.origin + location.pathname}?src=partage`; // avec une ligue, ?ligue= dit déjà que c'est une invitation
   messageChoisi = vraie ? messageDefaut() : null;
   const perso = vraie ? texteMessage() : null;
   const msg = vraie ? avecNomLigue(perso || texte) : texteSansLigue;
