@@ -86,7 +86,9 @@ const avantPris = ecrits.length;
 await t.page.click("#ligue-creer");
 await t.page.waitForFunction(() => /déjà pris/.test(document.getElementById("ligue-msg").textContent), null, { timeout: 8000 }).catch(() => {});
 juger("nom déjà pris : message clair", /déjà pris/.test(await texte(t.page, "ligue-msg")), await texte(t.page, "ligue-msg"));
-juger("nom déjà pris : rien d'écrit", ecrits.length === avantPris);
+// Le clic lui-même est noté dans `evenements` (suivi des boutons) : rien d'autre.
+const ecritsPris = ecrits.slice(avantPris).map((e) => e.table);
+juger("nom déjà pris : rien d'écrit", ecritsPris.every((t) => t === "evenements"), ecritsPris.join(", ") || "aucune écriture");
 await ecrire(t.page, "#ligue-nom", "Les Gamer");
 juger("le message d'erreur s'efface en retapant", !(await visible(t.page, "ligue-msg")) || !(await texte(t.page, "ligue-msg")));
 await t.page.screenshot({ path: `${sorties}ligue-nom-pris.png` });

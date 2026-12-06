@@ -137,6 +137,22 @@ function niveauPour(action) {
 export function niveauConversionCourant() { return `rejouer:${niveauPour("rejouer")} continuer:${niveauPour("continuer")} partie:${getParties()}`; }
 // Événement de funnel avec ses détails (colonne `details`, schema-v2.sql).
 function suivi(type, details = {}) { net.evenement(type, { pseudo: getPseudo() || null, ligue: ligue ? ligue.code : null, source: getSource(), details: { partie: getParties(), ...details } }); }
+// Chaque bouton touché, sous un nom stable : jamais le texte affiché (il peut
+// contenir un pseudo), jamais le pseudo ni la ligue.
+function nomBouton(el) {
+  if (el.id) return el.id;
+  if (el.dataset.bouton) return el.dataset.bouton;
+  if (el.dataset.vue) return `classement-${el.dataset.vue}`;
+  const tenue = el.closest("[data-cle]");
+  if (tenue) return `tenue-${tenue.dataset.cle}`;
+  if (el.classList.contains("eclair")) return "bonus-eclair";
+  return el.tagName === "SUMMARY" ? "email-reglement" : "autre";
+}
+function suivreClic(e) {
+  const el = e.target instanceof Element && e.target.closest("button, a, summary, [role=button]");
+  if (!el) return;
+  net.evenement("clic", { source: getSource(), details: { bouton: nomBouton(el), ou: ou(), temps: Math.round(deps.tempsCourse ? deps.tempsCourse() : 0) } });
+}
 
 // OÙ en est le joueur — pour savoir à quel endroit on quitte le jeu.
 export function ou() {
@@ -540,6 +556,7 @@ function construirePlateformes() {
   liste.forEach((p) => {
     const a = document.createElement("a");
     a.className = "plat-btn";
+    a.dataset.bouton = `ecoute-${p.id || "autre"}`;
     a.href = p.url; a.target = "_blank"; a.rel = "noopener noreferrer";
     const dot = document.createElement("span"); dot.className = "plat-dot"; dot.style.background = p.couleur || "#0d0d10";
     const nom = document.createElement("span"); nom.className = "plat-nom"; nom.textContent = p.nom;
@@ -1823,6 +1840,8 @@ export function init(d) {
     if (document.visibilityState === "hidden") suivi("cachee", { ou: ou(), temps: Math.round(deps.tempsCourse ? deps.tempsCourse() : 0) });
     else suivi("revenue", { ou: ou() });
   });
+  // En capture : l'écran noté est celui où l'on touche, avant que le bouton n'en change.
+  document.addEventListener("click", suivreClic, true);
   // La boucle du début du morceau tourne pendant le menu : elle part au
   // PREMIER toucher (iOS n'autorise le son qu'après un geste), en phase de
   // capture pour passer avant tout stopPropagation des champs.

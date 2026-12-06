@@ -331,7 +331,10 @@ intégré d'Instagram d'abord**, portrait natif.
   course_finie, porte_vue, clic_album, clic_suivre, ecouter_album, continuer, rejouer,
   fin_vue, partage_ouvert, invitation_envoyee (avec `depuis`), invitation_ouverte,
   invitation_acceptee, cachee/revenue (avec `ou` : chargement, menu-…, explication, course,
-  pause, mort, fin), retour_beta.
+  pause, mort, fin), retour_beta, et `clic` (6 décembre 2026 : chaque bouton touché, `bouton` + `ou` +
+  `temps`, sans pseudo ni ligue ; un bouton sans `id` prend `data-bouton`). Vues `tb_clics`,
+  `tb_clics_heures`, `tb_parties`, `tb_sejours` (`supabase/SUIVI-CLICS-A-COLLER.sql`), lues par
+  l'écran Jeu de PMC Publisher ; test `outils/clics.mjs`.
 - **Banc d'essai du partage en story** : `public/story-test.html` (en ligne, PAS encore dans le
   jeu). Image 1080×1920 dessinée sur une vraie capture (`assets/story-fond.webp`, refaite par
   `DPR=3 ECRAN=i16 node outils/capture.mjs story`), lien de ligue copié dans le même geste que
