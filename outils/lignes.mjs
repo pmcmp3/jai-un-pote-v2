@@ -9,7 +9,8 @@ const racine = fileURLToPath(new URL("..", import.meta.url));
 const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5182, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
 await serveur.listen();
 const port = serveur.config.server.port;
-const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
+// Au rechargement, le dernier « cachee » échappe à la simulation : la vraie base est coupée.
+const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP *.supabase.co ~NOTFOUND"] });
 
 // Pour chaque texte visible : les mots par ligne, d'après leur position réelle.
 const MESURE = () => {

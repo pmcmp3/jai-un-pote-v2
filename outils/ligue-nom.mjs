@@ -14,7 +14,8 @@ mkdirSync(sorties, { recursive: true });
 const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5199, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
 await serveur.listen();
 const port = serveur.config.server.port;
-const navigateur = await chromium.launch({ channel: "chrome", headless: true });
+// Au rechargement, le dernier « cachee » échappe à la simulation : la vraie base est coupée.
+const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--host-resolver-rules=MAP *.supabase.co ~NOTFOUND"] });
 
 // La base simulée, partagée entre les deux téléphones.
 const base = { ligues: [{ code: "BETA", nom: "Bêta-test", createur: "pmc" }], ligue_membres: [] };

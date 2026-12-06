@@ -46,12 +46,38 @@ with p as (
   group by details->>'visite', details->>'partie'
 ), v as (
   select max((details->>'depuisChargement')::numeric) as duree
-  from public.evenements where details ? 'visite' and type <> 'revenue' group by details->>'visite'
+  from public.evenements where type <> 'revenue'
+    and details->>'visite' in (select details->>'visite' from public.evenements where type = 'arrivee')
+  group by details->>'visite'
 )
 select (select count(*) from p where duree > 0) as parties,
   (select round((percentile_cont(0.5) within group (order by duree))::numeric) from p where duree > 0) as partie_mediane_s,
   (select count(*) from v) as visites,
   (select round((percentile_cont(0.5) within group (order by duree))::numeric) from v) as visite_mediane_s;
+
+-- Une vraie visite commence par « arrivee ». Celles qui n'ont qu'un départ
+-- viennent des tests du jeu (6 décembre 2026) : ignorées, rien n'est effacé.
+create or replace view public.tb_jours as
+select (created_at at time zone 'Europe/Paris')::date as jour,
+  count(distinct details->>'visite') as visites,
+  count(distinct details->>'joueur') as joueurs,
+  count(*) filter (where type = 'course_debut') as courses,
+  count(*) filter (where type = 'course_finie') as arrivees,
+  count(*) filter (where type = 'mort') as morts,
+  count(*) filter (where type = 'clic_album') as clics_album,
+  count(*) filter (where type = 'invitation_envoyee') as invitations
+from public.evenements
+where details->>'visite' in (select details->>'visite' from public.evenements where type = 'arrivee')
+group by 1 order by 1 desc;
+
+create or replace view public.tb_departs as
+with dernier as (
+  select distinct on (details->>'visite') type, details->>'ou' as ou
+  from public.evenements where details->>'visite' in (select details->>'visite' from public.evenements where type = 'arrivee')
+  order by details->>'visite', created_at desc, id desc
+)
+select coalesce(case when type = 'cachee' then ou end, 'encore là / autre (' || type || ')') as ou, count(*) as visites
+from dernier group by 1 order by 2 desc;
 
 revoke all on public.tb_clics, public.tb_clics_heures, public.tb_parties, public.tb_sejours from anon, authenticated;
 grant select on public.tb_clics, public.tb_clics_heures, public.tb_parties, public.tb_sejours to anon;

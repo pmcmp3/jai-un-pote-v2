@@ -334,7 +334,10 @@ intégré d'Instagram d'abord**, portrait natif.
   pause, mort, fin), retour_beta, et `clic` (6 décembre 2026 : chaque bouton touché, `bouton` + `ou` +
   `temps`, sans pseudo ni ligue ; un bouton sans `id` prend `data-bouton`). Vues `tb_clics`,
   `tb_clics_heures`, `tb_parties`, `tb_sejours` (`supabase/SUIVI-CLICS-A-COLLER.sql`), lues par
-  l'écran Jeu de PMC Publisher ; test `outils/clics.mjs`.
+  l'écran Jeu de PMC Publisher ; test `outils/clics.mjs`. `arrivee` note aussi la provenance de la
+  visite (`appli`, `referent`, `lien` = ?src=, `invite`). PMC Publisher lit tout par la fonction
+  `tb_pote` (`supabase/TABLEAU-APP-A-COLLER.sql`, test `outils/tableau.mjs`) ; ouvrir le jeu avec
+  `?src=test` sort le téléphone des comptes de ce tableau.
 - **Banc d'essai du partage en story** : `public/story-test.html` (en ligne, PAS encore dans le
   jeu). Image 1080×1920 dessinée sur une vraie capture (`assets/story-fond.webp`, refaite par
   `DPR=3 ECRAN=i16 node outils/capture.mjs story`), lien de ligue copié dans le même geste que

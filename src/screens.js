@@ -1153,6 +1153,16 @@ function majArrivees() {
 const UA = navigator.userAgent || "";
 const NAVIGATEUR_INTEGRE = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|Messenger|Snapchat|TikTok|musical_ly|Bytedance|\bLine\/|LinkedInApp|Pinterest|Twitter/i.test(UA);
 const DANS_INSTAGRAM = /Instagram/i.test(UA);
+// D'où vient CETTE visite : l'appli dont le navigateur intégré est ouvert, le
+// site d'avant (son nom seulement, jamais la page), l'étiquette ?src= du lien.
+const APPLIS = [["instagram", /Instagram/i], ["tiktok", /TikTok|musical_ly|Bytedance/i], ["snapchat", /Snapchat/i], ["messenger", /Messenger/i], ["facebook", /FBAN|FBAV|FB_IAB|FBIOS/i]];
+const PARAMS_ARRIVEE = new URLSearchParams(location.search); // lu avant que ?ligue= soit retiré de l'adresse
+function provenance() {
+  let referent = null;
+  try { referent = document.referrer ? new URL(document.referrer).hostname.slice(0, 80) || null : null; } catch (e) { /* adresse illisible */ }
+  const appli = APPLIS.find(([, motif]) => motif.test(UA));
+  return { appli: appli ? appli[0] : NAVIGATEUR_INTEGRE ? "autre" : null, referent, lien: (PARAMS_ARRIVEE.get("src") || "").slice(0, 32) || null, invite: PARAMS_ARRIVEE.has("ligue") };
+}
 const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
 // Copie fiable : execCommand d'abord, DANS le geste (webviews et Safari
 // l'acceptent là où l'API presse-papiers est refusée), l'API ensuite.
@@ -1867,7 +1877,7 @@ export function init(d) {
     startGame();
   });
   sprintButton.addEventListener("click", () => { if (getPseudo().length === 0) { setStep(1); return; } startGame({ sprint: true }); });
-  net.evenement("arrivee", { pseudo: lsGet(CLE_PSEUDO) || null, source: getSource(), ligue: null });
+  net.evenement("arrivee", { pseudo: lsGet(CLE_PSEUDO) || null, source: getSource(), ligue: null, details: provenance() });
   // ⚠️ Pas de MutationObserver sur `disabled` : il se redéclenche lui-même en
   // boucle et gèle la page — syncLoadingUi relit le champ à la fin du
   // chargement, l'input le relit à chaque frappe.

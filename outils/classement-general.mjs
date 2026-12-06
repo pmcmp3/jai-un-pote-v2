@@ -13,7 +13,8 @@ const sorties = fileURLToPath(new URL("./sorties/", import.meta.url));
 const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5198, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
 await serveur.listen();
 const port = serveur.config.server.port;
-const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
+// Au rechargement, le dernier « cachee » échappe à la simulation : la vraie base est coupée.
+const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP *.supabase.co ~NOTFOUND"] });
 
 const joueur = (rang, pseudo, metres, commission, potes, code, nom) => ({ rang, pseudo, metres, commission, potes, code, nom, total: metres + commission, classes: 240 });
 const HAUT = [joueur(1, "tom", 30000, 14000, 14, "GROS", "Les quinze"), joueur(2, "solo", 41000, 0, 0, null, null), joueur(3, "lea", 20000, 16000, 14, "GROS", "Les quinze"), joueur(4, "ines", 18000, 1000, 2, "DUO", "Duo")];

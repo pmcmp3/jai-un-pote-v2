@@ -190,6 +190,7 @@ select (created_at at time zone 'Europe/Paris')::date as jour,
   count(*) filter (where type = 'clic_album') as clics_album,
   count(*) filter (where type = 'invitation_envoyee') as invitations
 from public.evenements
+where details->>'visite' in (select details->>'visite' from public.evenements where type = 'arrivee')
 group by 1 order by 1 desc;
 
 -- L'entonnoir : combien de joueurs DIFFÉRENTS atteignent chaque étape.
@@ -224,7 +225,7 @@ select * from (values
 create or replace view public.tb_departs as
 with dernier as (
   select distinct on (details->>'visite') type, details->>'ou' as ou
-  from public.evenements where details ? 'visite'
+  from public.evenements where details->>'visite' in (select details->>'visite' from public.evenements where type = 'arrivee')
   order by details->>'visite', created_at desc, id desc
 )
 select coalesce(case when type = 'cachee' then ou end, 'encore là / autre (' || type || ')') as ou, count(*) as visites

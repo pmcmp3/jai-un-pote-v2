@@ -14,7 +14,8 @@ const ok = (c, quoi, detail = "") => { console.log(`  ${c ? "ok  " : "KO  "} ${q
 
 const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5186, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
 await serveur.listen();
-const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
+// Au rechargement, le dernier « cachee » échappe à la simulation : la vraie base est coupée.
+const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP *.supabase.co ~NOTFOUND"] });
 const page = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
 const erreurs = [];
 page.on("pageerror", (e) => erreurs.push(e.message));
@@ -50,11 +51,16 @@ await poser("mort", { visite: "a", joueur: "j", partie: 1, temps: 100, depuisCha
 await poser("course_finie", { visite: "a", joueur: "j", partie: 2, temps: 170, depuisChargement: 320 });
 await poser("cachee", { visite: "b", joueur: "k", partie: 1, ou: "course", temps: 20, depuisChargement: 40 });
 await poser("cachee", { visite: "b", joueur: "k", partie: 1, ou: "menu-ligue", temps: 999, depuisChargement: 41 });
+for (const visite of ["a", "b"]) await poser("arrivee", { visite, joueur: visite, depuisChargement: 0 }, "2026-12-06T22:00:00Z");
+// Un départ sans arrivée : la trace laissée par un test, pas une visite.
+await poser("cachee", { visite: "test", joueur: "t", ou: "menu-ligue", temps: 0, depuisChargement: 3 });
 await db.exec("set role anon");
 const parties = await q("select tranche_s, parties::int, finies::int from public.tb_parties");
 ok(JSON.stringify(parties) === JSON.stringify([{ tranche_s: 0, parties: 1, finies: 0 }, { tranche_s: 90, parties: 1, finies: 0 }, { tranche_s: 150, parties: 1, finies: 1 }]), "une partie continuée compte une fois, à sa durée totale", JSON.stringify(parties));
 const s = (await q("select * from public.tb_sejours"))[0];
 ok(Number(s.parties) === 3 && Number(s.partie_mediane_s) === 100, "partie médiane", JSON.stringify(s));
+const departs = await q("select sum(visites)::int as n from public.tb_departs"), jours = await q("select sum(visites)::int as n from public.tb_jours");
+ok(Number(s.visites) === 2 && departs[0].n === 2 && jours[0].n === 2, "une visite sans arrivée ne compte pas", JSON.stringify([s.visites, departs, jours]));
 const h = await q("select jour::text, heure, sum(n)::int as n from public.tb_clics_heures group by 1, 2");
 ok(h.length === 1 && h[0].jour === "2026-12-07" && h[0].heure === 0 && h[0].n === clics.length, "jour et heure de Paris", JSON.stringify(h));
 ok((await q("select * from public.tb_clics")).length === clics.length, "une ligne par écran et bouton");
