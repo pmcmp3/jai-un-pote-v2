@@ -73,8 +73,8 @@ export function renderHud(ctx, width, height, hud) {
 
   // --- Droite : une plaque « ×1,5  2 POTES », et dessous la prochaine étape.
   const total = hud.potesMax;
-  const xD = width - 14, y1 = top + 16, H1 = 30;
-  const libelle = total === 0 ? "INVITE TES POTES" : hud.potes === 0 ? "TOUT SEUL" : hud.potes === 1 ? "1 POTE" : `${hud.potes} POTES`;
+  const xD = width - 14, y1 = top + 22, H1 = 30;
+  const libelle = total === 0 ? "TOUT SEUL" : hud.potes === 0 ? "TOUT SEUL" : hud.potes === 1 ? "1 POTE" : `${hud.potes} POTES`;
   ctx.font = `900 14px ${POLICE}`;
   const wLib = ctx.measureText(libelle).width;
   const etape = total > 0 && !hud.plein;
@@ -155,17 +155,18 @@ export function renderHud(ctx, width, height, hud) {
   if (hud.avance !== undefined) {
     const a = Math.max(0, Math.min(1, hud.avance));
     const fin = hud.restantS !== undefined && hud.restantS <= 10;
-    const bx = PAD, bw = width - 2 * PAD - 14, by = top + 4;
+    const BH = 6, bx = PAD, bw = width - 2 * PAD - 18, by = top + 9;
     ctx.fillStyle = TXT_VIDE;
-    roundRect(ctx, bx, by, bw, 4, 2);
+    roundRect(ctx, bx, by, bw, BH, BH / 2);
     ctx.fill();
     ctx.fillStyle = fin ? ROUGE : TXT;
-    roundRect(ctx, bx, by, Math.max(4, bw * a), 4, 2);
+    roundRect(ctx, bx, by, Math.max(BH, bw * a), BH, BH / 2);
     ctx.fill();
-    const fx = bx + bw + 4, fy = by - 3;
+    // Drapeau à damier, mât planté au niveau de la barre.
+    const fx = bx + bw + 5, fy = by - 4;
     ctx.fillStyle = TXT;
-    ctx.fillRect(fx, fy, 1.5, 11);
-    for (let k = 0; k < 3; k++) for (let l = 0; l < 2; l++) { ctx.fillStyle = (k + l) % 2 ? BLANC : NOIR; ctx.fillRect(fx + 1.5 + k * 2.5, fy + l * 2.5, 2.5, 2.5); }
+    ctx.fillRect(fx, fy, 2, 15);
+    for (let k = 0; k < 3; k++) for (let l = 0; l < 2; l++) { ctx.fillStyle = (k + l) % 2 ? BLANC : NOIR; ctx.fillRect(fx + 2 + k * 3.5, fy + l * 3.5, 3.5, 3.5); }
   }
   ctx.restore();
 }

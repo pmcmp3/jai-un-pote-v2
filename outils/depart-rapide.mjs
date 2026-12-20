@@ -97,10 +97,8 @@ e = await evts();
 const sorties2 = e.filter((x) => x.type === "cachee");
 ok(sorties2.length === 1 && sorties2[0].d.via === "pagehide" && sorties2[0].d.ou === "fin", "pagehide : une ligne « cachee » via pagehide, où = fin", JSON.stringify(sorties2.map((x) => [x.d.via, x.d.ou])));
 
-// 6. Retour au menu puis rechargement : un habitué n'est plus en départ rapide.
-await page.click("#end-menu");
-await page.waitForTimeout(400);
-ok(await page.evaluate(() => document.getElementById("onboarding").dataset.step === "3"), "Menu → l'étape cycliste");
+// 6. Rechargement : un habitué n'est plus en départ rapide (l'écran de fin
+// n'a plus de bouton Menu).
 await page.reload();
 await page.waitForFunction(() => !document.getElementById("overlay").hasAttribute("inert"), null, { timeout: 20000 });
 ok(await page.evaluate(() => document.getElementById("onboarding").dataset.step === "3" && !document.getElementById("onboarding").classList.contains("rapide")), "au rechargement : étape cycliste, plus de départ rapide");

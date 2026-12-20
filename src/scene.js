@@ -971,8 +971,8 @@ export function renderHaze(ctx) {
   if (plageAlpha > 0.01) {
     const sx = soleilPlage(plageAlpha).x;
     const l = ctx.createRadialGradient(sx, horizonY, 10, sx, horizonY, H * 0.9);
-    l.addColorStop(0, `rgba(255,190,110,${0.32 * plageAlpha})`);
-    l.addColorStop(0.5, `rgba(255,140,110,${0.12 * plageAlpha})`);
+    l.addColorStop(0, `rgba(255,190,110,${0.2 * plageAlpha})`);
+    l.addColorStop(0.5, `rgba(255,140,110,${0.07 * plageAlpha})`);
     l.addColorStop(1, "rgba(255,120,120,0)");
     ctx.fillStyle = l;
     ctx.fillRect(0, 0, W, H);

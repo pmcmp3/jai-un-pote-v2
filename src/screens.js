@@ -109,6 +109,8 @@ try {
   if (new URLSearchParams(location.search).has("neuf")) {
     localStorage.removeItem(CLE_MORCEAU_OUVERT);
     localStorage.removeItem(CLE_PMC_SUIVI);
+    localStorage.removeItem("jp2Morts");
+    localStorage.removeItem("jp2InvitePause");
     localStorage.removeItem(CLE_PLATEFORME);
     localStorage.removeItem("jp2-appris"); // le tuto contextuel se rejoue
     localStorage.removeItem("jp2-conseils-vus");
@@ -121,22 +123,20 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* naviga
 
 function morceauDejaOuvert() { return lsGet(CLE_MORCEAU_OUVERT) === "1"; }
 function pmcDejaSuivi() { return lsGet(CLE_PMC_SUIVI) === "1"; }
-// Échelle de conversion. UNE demande à la fois :
-//   partie 1   → la PREMIÈRE porte, CONTINUER comme REJOUER, c'est l'album ;
-//                album déjà ouvert → REJOUER demande l'abonnement ;
-//   partie 2   → libre ;
-//   partie 3+  → abonnement tant qu'il n'est pas fait, puis libre à vie.
-// `getParties()` compte les courses LANCÉES (celle en cours ou qui vient de finir).
-function niveauPour(action) {
-  const n = getParties();
-  if (n <= 1) {
-    if (!morceauDejaOuvert()) return "presave";
-    return action === "rejouer" && !pmcDejaSuivi() ? "suivre" : "libre";
-  }
-  if (n === 2) return "libre";
-  return pmcDejaSuivi() ? "libre" : "suivre";
+// Échelle de conversion. UNE demande à la fois, portée par la CARTE DE MORT :
+//   1re carte de mort → l'album (CONTINUER comme REJOUER) ;
+//   2e carte de mort  → l'abonnement à PMC, tant qu'il n'est pas fait ;
+//   ensuite           → libre.
+// Le REJOUER de l'écran de fin ne demande jamais l'abonnement : seulement
+// l'album, s'il n'a jamais été ouvert.
+const CLE_MORTS = "jp2Morts";
+function getMorts() { return Number(lsGet(CLE_MORTS)) || 0; }
+function niveauPour(action, depuisMort = action === "continuer") {
+  if (!morceauDejaOuvert()) return "presave";
+  if (depuisMort && getMorts() >= 2 && !pmcDejaSuivi()) return "suivre";
+  return "libre";
 }
-export function niveauConversionCourant() { return `rejouer:${niveauPour("rejouer")} continuer:${niveauPour("continuer")} partie:${getParties()}`; }
+export function niveauConversionCourant() { return `rejouer:${niveauPour("rejouer", true)} continuer:${niveauPour("continuer")} fin:${niveauPour("rejouer", false)} morts:${getMorts()} partie:${getParties()}`; }
 // Événement de funnel avec ses détails (colonne `details`, schema-v2.sql).
 function suivi(type, details = {}) { net.evenement(type, { pseudo: getPseudo() || null, ligue: ligue ? ligue.code : null, source: getSource(), details: { partie: getParties(), ...details } }); }
 // Chaque bouton touché, sous un nom stable : jamais le texte affiché (il peut
@@ -349,11 +349,18 @@ function zoneSaisie() {
   const cache = memo > 0.25 && memo < 0.7 ? memo * hauteurRef : Math.min(hauteurRef * 0.6, Math.max(hauteurRef * 0.38, 0.32 * ecran + 102));
   return { V: hauteurRef - cache, off: 0 };
 }
-// Où poser le haut de la carte pour la centrer dans la zone [off, off + V].
+// Où poser le haut de la carte dans la zone [off, off + V] : elle ne bouge
+// QUE si le clavier la cacherait, et seulement du nécessaire. Recentrer à
+// chaque fois la faisait glisser deux fois (l'estimation, puis la vraie
+// zone) et revenir ensuite : le « glitch » vu dans Safari.
 // Le sticker dépasse de 15 px au-dessus de la carte.
 function cibleSaisie(carte, V, off) {
-  const H = carte.offsetHeight, STICKER = 15, MARGE = 4;
-  if (H + STICKER + 2 * MARGE <= V) return off + (V - H - STICKER) / 2 + STICKER;
+  const H = carte.offsetHeight, STICKER = 15, MARGE = 10;
+  if (H + STICKER + 2 * MARGE <= V) {
+    // Place de la carte AVANT le clavier (la classe .clavier change la mise en page).
+    const naturel = topAvantClavier == null ? hautNaturel(carte) : topAvantClavier;
+    return Math.max(off + STICKER + MARGE, Math.min(naturel, off + V - MARGE - H));
+  }
   // Ne tient pas (écran minuscule) : le bouton juste au-dessus du clavier,
   // sans jamais laisser le champ actif passer au-dessus du bord.
   let haut = off + V - MARGE - H;
@@ -364,7 +371,7 @@ function cibleSaisie(carte, V, off) {
   }
   return haut;
 }
-let zonePosee = null;
+let zonePosee = null, topAvantClavier = null;
 function placerSaisie(zone, anime = true) {
   const carte = carteActive();
   if (!carte || !overlay.classList.contains("clavier")) return;
@@ -378,6 +385,7 @@ function entrerSaisie(champ) {
   if (!overlay.classList.contains("clavier")) {
     // Même image : la carte reste où elle était (translation compensée)…
     const avant = carte.getBoundingClientRect().top;
+    topAvantClavier = avant;
     const champBas = champ.getBoundingClientRect().bottom;
     overlay.classList.add("clavier", "fige");
     dernierOff = 0;
@@ -516,6 +524,7 @@ let reviveCallbacks = null;
 // rattraper).
 export function openReviveSheet({ metres, potes, onAccept, onDecline, onReplay }) {
   reviveCallbacks = { onAccept, onDecline, onReplay };
+  lsSet(CLE_MORTS, String(getMorts() + 1));
   reviveTitle.textContent = potes > 0 ? "Tes potes t'attendent" : "Ta course n'est pas finie";
   reviveText.textContent = potes > 0
     ? `Reprends à ${pts(metres)}, et ${Math.min(2, potes)} pote${Math.min(2, potes) > 1 ? "s" : ""} te retombe${Math.min(2, potes) > 1 ? "nt" : ""} dessus.`
@@ -680,10 +689,10 @@ export function ouvrirEcoute() {
     goLabelForce: enFin ? null : "Fermer",
   });
 }
-function exigerConversion({ action, onOk, onCancel }) {
+function exigerConversion({ action, onOk, onCancel, depuisMort = false }) {
   // En bêta, aucune porte : les testeurs sont déjà des fans et doivent
   // pouvoir enchaîner les parties pour trouver des bugs.
-  const niveau = enBeta() ? "libre" : niveauPour(action);
+  const niveau = enBeta() ? "libre" : niveauPour(action, depuisMort);
   if (niveau === "libre") { suivi(action === "continuer" ? "continuer" : "rejouer", { niveau }); onOk(); return; }
   ouvrirGate({ action, onUnlocked: () => { suivi(action === "continuer" ? "continuer" : "rejouer", { niveau, apresPorte: true }); onOk(); }, onCancel, niveauForce: niveau });
 }
@@ -896,6 +905,8 @@ async function rejoindre(code, creer = false) {
     return false;
   }
   ligue = { code, membres: r.membres, nom: r.nom || (creer && nomEl ? nomEl.value.trim() : null) || null };
+  // La ligue porte le nom du village : on le garde aussi comme village du joueur.
+  if (creer && nomEl && nomEl.value.trim() && !getVille()) { villeInput.value = nomEl.value.trim().slice(0, 24); lsSet(CLE_VILLE, getVille()); }
   if (creer && nomEl) { nomEl.value = ""; majApercuNom(); }
   memoriserLigue(); appliquerNomsLigue(); afficherLigue(); appliquerModeBeta();
   // Un « tom » était déjà là : si ce n'est pas lui, leurs deux scores vont se
@@ -1398,8 +1409,10 @@ export async function finLigue(metres, potes, mode = "course", bilan = {}) {
   if (!rows) return;
   const relais = await net.relais(ligue.code);
   const objectif = window.CONFIG.relaisDistance || 30000;
-  endRelais.classList.remove("hidden");
-  endRelais.textContent = `Relais : ${Number(relais.metres).toLocaleString("fr-FR")} / ${objectif.toLocaleString("fr-FR")} pts`;
+  // Le relais n'est plus affiché sur l'écran de fin : une ligne de plus que
+  // personne ne lisait. Il reste calculé (net.relais) pour le jour où il revient.
+  void relais; void objectif;
+  endRelais.classList.add("hidden");
   afficherClassement(ligue.code, rows);
   await afficherConcours();
 }
@@ -1735,9 +1748,11 @@ function lireVolume(cle) {
 function ecrireVolume(cle, v) { try { localStorage.setItem(cle, String(v)); } catch (e) { /* stockage indisponible */ } }
 
 // --- Démarrage ---------------------------------------------------------------
-// Explication au lancement, en trois cartes : 1) monte le son ; 2) sauter
-// (tap, appui maintenu, re-tap en l'air) ; 3) joue avec tes potes. Un tap passe à l'étape
-// suivante ; après la dernière, la course part toute seule. Le contexte audio
+// Explication au lancement, en deux cartes : 1) monte le son ; 2) sauter
+// (tap, appui maintenu, re-tap en l'air). Un tap passe à l'étape suivante ;
+// après la dernière, la course part toute seule. La carte « potes » n'y est
+// pas : elle sert de PAUSE au début de la deuxième partie (montrerInvitePotes),
+// quand le joueur a aimé la première et veut faire mieux. Le contexte audio
 // est débloqué AVANT, dans le geste du JOUER. 3 premières parties + toujours
 // en ligue démo.
 // ⚠️ Les cartes se reconnaissent à leur NOM (data-e), pas à leur rang.
@@ -1747,10 +1762,13 @@ const EXPL_DUREES = { son: 5.0, saut: 6.5, potes: 9.6 };
 // volume.
 let annonceSon = false;
 export function consommerAnnonceSon() { const a = annonceSon; annonceSon = false; return a; }
-function montrerExplication(ensuite) {
+function montrerExplication(ensuite, opts = {}) {
   const box = $("explication");
-  if (!box || (!demo && getParties() >= 3) || enBeta()) { ensuite(); return; }
-  const etapes = [...box.querySelectorAll(".expl-etape")];
+  const invite = !!opts.invite;
+  if (!box || (!invite && ((!demo && getParties() >= 3) || enBeta()))) { ensuite(); return; }
+  const etapes = [...box.querySelectorAll(".expl-etape")].filter((e) => invite ? e.dataset.e === "potes" : e.dataset.e !== "potes");
+  box.querySelectorAll(".expl-etape").forEach((e) => e.classList.remove("on"));
+  box.classList.toggle("invite", invite);
   const barre = box.querySelector("#expl-barre i"), eyebrow = $("expl-eyebrow");
   let minuteurs = [], idx = -1, fini = false, rafPeloton = 0;
   const vider = () => { minuteurs.forEach(clearTimeout); minuteurs = []; cancelAnimationFrame(rafPeloton); };
@@ -1810,25 +1828,49 @@ function montrerExplication(ensuite) {
     idx = i;
     const nom = etapes[i].dataset.e, duree = EXPL_DUREES[nom] || 4.5;
     etapes.forEach((e, k) => e.classList.toggle("on", k === i));
-    eyebrow.textContent = `Comment jouer · ${i + 1}/${etapes.length}`;
-    $("expl-passer").textContent = i < etapes.length - 1 ? "Touche pour continuer" : "Touche pour jouer";
+    eyebrow.textContent = invite ? "Pause" : `Comment jouer · ${i + 1}/${etapes.length}`;
+    $("expl-passer").textContent = invite ? "Touche pour reprendre" : i < etapes.length - 1 ? "Touche pour continuer" : "Touche pour jouer";
     barre.style.transition = "none"; barre.style.width = "0";
     requestAnimationFrame(() => requestAnimationFrame(() => { barre.style.transition = `width ${duree}s linear`; barre.style.width = "100%"; }));
     if (nom === "potes") { majBonusLigue(); animerInvitations(); }
     // « Monte le son » : un klaxon puis la sonnette du vélo, les vrais bruitages
     // du jeu (bruitages.js), un peu plus fort qu'en course.
     if (nom === "son") { annonceSon = true; [[300, "klaxon_contresens"], [1300, "sonnette"]].forEach(([ms, son]) => minuteurs.push(setTimeout(() => { try { bruitages.jouer(son, { volume: 1.6, prioritaire: true }); } catch (e) { /* pas de son */ } }, ms))); }
-    minuteurs.push(setTimeout(() => etape(i + 1), duree * 1000));
+    // En pause (invitation), pas de minuteur : la course attend le joueur.
+    if (!invite) minuteurs.push(setTimeout(() => etape(i + 1), duree * 1000));
+    else { barre.style.transition = "none"; barre.style.width = "0"; }
   };
   if (!box.dataset.branche) {
     box.dataset.branche = "1";
     // Le tap qui fait avancer ne doit pas devenir un saut (input.js écoute window).
     ["touchstart", "mousedown", "touchend", "mouseup"].forEach((t) => box.addEventListener(t, (e) => e.stopPropagation()));
   }
-  box.onpointerdown = (e) => { e.stopPropagation(); etape(idx + 1); };
+  box.onpointerdown = (e) => {
+    e.stopPropagation();
+    if (e.target.closest && e.target.closest("#expl-inviter")) return; // le bouton a son propre clic
+    etape(idx + 1);
+  };
+  const btnInviter = $("expl-inviter");
+  if (btnInviter) btnInviter.onclick = invite ? (e) => {
+    e.stopPropagation();
+    suivi("invite_pause_clic", {});
+    partagerLigue("Viens jouer dans ma ligue « J'ai un pote » : plus on est de potes, plus on marque");
+  } : null;
   overlay.classList.add("estompe");
   box.classList.remove("hidden");
   etape(0);
+}
+// Deuxième partie : une PAUSE peu après le départ, « invite des potes pour
+// un meilleur score ». Une seule fois par appareil ; jamais en bêta ni en
+// sprint. Événements invite_pause_vue / invite_pause_clic pour mesurer.
+const CLE_INVITE_PAUSE = "jp2InvitePause";
+export function doitProposerInvite() {
+  return !enBeta() && getParties() === 2 && !lsGet(CLE_INVITE_PAUSE);
+}
+export function montrerInvitePotes(ensuite) {
+  lsSet(CLE_INVITE_PAUSE, "1");
+  suivi("invite_pause_vue", {});
+  montrerExplication(ensuite, { invite: true });
 }
 function startGame(opts = {}) {
   // Après une course, JOUER (depuis le menu, atteint par « Menu » sur l'écran
@@ -1870,6 +1912,8 @@ export function init(d) {
   if (emailInput) emailInput.value = lsGet(CLE_EMAIL) || "";
   if (newsletterInput) newsletterInput.checked = lsGet(CLE_NEWSLETTER) === "1";
   villeInput.value = lsGet(CLE_VILLE) || "";
+  // Une ligue = un village : son nom est prérempli avec celui du joueur.
+  if ($("ligue-nom") && !$("ligue-nom").value && getVille()) { $("ligue-nom").value = getVille(); majApercuNom(); }
   const step1Next = $("step1-next");
   // Seul le pseudo est exigé ; en départ rapide, le bouton attend aussi la fin
   // du chargement puisqu'il lance la course.
@@ -1956,14 +2000,6 @@ export function init(d) {
   // Entrée envoie, Maj+Entrée fait un retour à la ligne.
   retourInput.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); envoyerRetour(); } });
 
-  // Retour au menu depuis l'écran de fin (pour changer de ligue, de tenue…).
-  // On arrive sur « Mon cycliste », d'où « Ma ligue » et « Mon profil » sont
-  // à un tap.
-  $("end-menu").addEventListener("click", () => {
-    document.getElementById("game-canvas").classList.remove("game-over-bw");
-    setView("onboarding");
-    setStep(3);
-  });
   replayButton.addEventListener("click", () => {
     exigerConversion({ action: "rejouer", onOk: () => { hideOverlay(); showPauseButton(); deps.restartGame(); }, onCancel: () => {} });
   });
@@ -1972,7 +2008,7 @@ export function init(d) {
     if (!reviveCallbacks) return;
     const restant = decompteRevive.restant;
     decompteRevive.arreter();
-    exigerConversion({ action, onOk: () => reviveResoudre(issue), onCancel: () => reprendreDecompteRevive(restant) });
+    exigerConversion({ action, depuisMort: true, onOk: () => reviveResoudre(issue), onCancel: () => reprendreDecompteRevive(restant) });
   }
   reviveCta.addEventListener("click", () => { suivi("mort_choix", { choix: "continuer" }); porteDepuisCarteDeMort("continuer", "onAccept"); });
   reviveReplay.addEventListener("click", () => { suivi("mort_choix", { choix: "rejouer" }); porteDepuisCarteDeMort("rejouer", "onReplay"); });

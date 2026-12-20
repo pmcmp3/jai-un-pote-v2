@@ -250,7 +250,9 @@ export const RIDER_HEIGHT = 1.9;
 // (le dos est côté −v : il roule vers +v), sangles rouges, et des flammes qui
 // crépitent sous les tuyères quand il pousse.
 export function drawJetpack(ctx, u, v, lift, flamme, t) {
-  const dos = v - 0.5;
+  // Collé au dos (le torse commence à v − 0,215) : les deux bouteilles
+  // touchent la veste, la sangle rouge passe sur le dos.
+  const dos = v - 0.33;
   for (const du of [-0.17, 0.05]) {
     drawBox(ctx, u + du, dos - 0.1, 0.16, 0.2, 0.62, "#cfd4dc", lift + 0.82);
     drawBox(ctx, u + du + 0.01, dos - 0.09, 0.14, 0.18, 0.08, "#e13e26", lift + 1.44);

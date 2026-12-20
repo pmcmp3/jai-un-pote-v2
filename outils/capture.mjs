@@ -368,14 +368,13 @@ const SCENES = {
     for (let k = 0; k < 12; k++) { await attendre(120); hauteurs.push((await course(() => window.__pote.player.jumpY)).toFixed(2)); }
     console.log(`ARRIVÉE EN SAUT : en l'air à ${enLair.toFixed(2)} u, puis ${hauteurs.join(" → ")}`);
   },
-  // Menu « Mon cycliste » atteint depuis l'écran de fin (bouton Menu).
+  // Écran de fin vu de près (il n'a plus de bouton Menu).
   menuFin: async () => {
     await page.keyboard.press("KeyF"); await attendre(700); await photo("29-termine");
     await attendre(1600); await photo("30-fin");
     // (Un tap d'une scène précédente a pu ouvrir le tiroir de partage.)
     await course(() => { if (document.getElementById("partage-sheet").classList.contains("visible")) document.getElementById("partage-fermer").click(); });
     await attendre(350);
-    await page.click("#end-menu"); await attendre(800); await photo("31-menu-apres");
   },
   // Boîtes de collision contre dessins (27 septembre 2026 : « vérifiez bien la
   // hitbox de tous les éléments ») : pour chaque espèce, l'enveloppe de ce qui
@@ -884,6 +883,18 @@ const SCENES = {
     await page.click("#revive-cta"); await attendre(700); await photo("44-porte");
   },
   // Sans l'overlay de debug (touche D), pour juger l'image telle que le joueur la voit.
+  // Deuxième partie (PARTIES=1) : la pause « invite des potes » ~1,5 s après le départ.
+  invite: async () => {
+    await page.waitForFunction(() => window.__pote.tMonde() > 1.8, null, { timeout: 15000 }).catch(() => {}); await attendre(400); await photo("62-invite-pause");
+    const vu = await course(() => !document.getElementById("explication").classList.contains("hidden") && document.getElementById("explication").classList.contains("invite"));
+    console.log("pause invitation affichée :", vu);
+    if (!vu) erreurs.push("la pause invitation ne s'affiche pas");
+    await course(() => document.getElementById("explication").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
+    await attendre(800);
+    const repris = await course(() => document.getElementById("explication").classList.contains("hidden"));
+    console.log("reprise au tap :", repris);
+    if (!repris) erreurs.push("la pause invitation ne se referme pas");
+  },
   propre: async () => { await page.keyboard.press("KeyD"); await attendre(400); await photo("11-propre"); await page.keyboard.press("KeyD"); },
 };
 const liste = demandes.length ? demandes : Object.keys(SCENES);

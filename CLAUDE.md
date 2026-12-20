@@ -158,12 +158,18 @@ intégré d'Instagram d'abord**, portrait natif.
   jamais mal et la route est dégagée autour (`rows.degagerTutos`).
 - **Projecteur** (brique de lait, première mouette) : l'écran s'assombrit à 70 % avec un FONDU
   jusqu'à l'objet (dégradé radial, pas de cercle net), visé sur le centre réel de l'objet.
-  La brique de lait a **deux écrans** (« BRIQUE DE LAIT = TURBO », puis « TU ES INVINCIBLE ! »),
-  un tap pour passer de l'un à l'autre (`PROJECTEURS`, main.js : un tableau d'écrans par objet).
-- **Explication au lancement** en trois cartes (`montrerExplication`, screens.js) : « Monte le
-  son », **« Sauter »** (tape = petit saut, reste appuyé = grand saut, re-tape en l'air = double
-  saut, chacun avec la courbe de son saut), « Joue avec tes potes » (+10 % par pote qui joue,
-  5 potes = +50 %, chiffres lus dans `config.js`). 3 premières parties et toujours en ligue démo. Projecteur une fois par joueur sur la première brique de lait. Le
+  Un seul écran par objet, deux lignes au plus (« LAIT = INVINCIBLE / Fonce dans tout ! »,
+  « LES MOUETTES ! / Ne saute pas : roule dessous ») : les joueurs ne lisent pas
+  (`PROJECTEURS`, main.js).
+- **Explication au lancement** (`montrerExplication`, screens.js) : « Monte le son » (les
+  klaxons annoncent les voitures) et **« Sauter »** (courbes des trois sauts, sans texte).
+  3 premières parties et toujours en ligue démo. **Les potes n'y sont PLUS** : au début de la
+  **deuxième partie**, ~1,5 s après le départ (hors turbo, jetpack, conseil, projecteur), le jeu
+  se met en PAUSE sur « Pour un meilleur score : invite des potes dans ta ligue » avec un
+  bouton INVITER DES POTES (`montrerInvitePotes`, une fois par joueur, clé `jp2InvitePause` ;
+  pause `invitePaused`, main.js ; événements `invite_pause_vue`/`invite_pause_clic`). Demande
+  de l'artiste : à la première partie on découvre, à la deuxième on veut mieux faire. Capture :
+  `PARTIES=1 node outils/capture.mjs invite`. Projecteur une fois par joueur sur la première brique de lait. Le
   panneau « attention » n'a PAS de tuto : il se comprend seul (retour de joueurs).
 
 ### Rendu (`scene.js`, `props.js`, `voxrider.js`, `humains.js`)
@@ -217,7 +223,8 @@ intégré d'Instagram d'abord**, portrait natif.
   L'**Insta** (c'est par là qu'on prévient la ligue gagnante) est demandé sur l'**écran de fin**
   (`#end-insta`) tant qu'il manque ; il n'est plus exigé nulle part. Ensuite : mon cycliste
   (homme/femme, VTT / Grand Bi / vélo enfant, maillot, chapeau — casquette, bob ou paille) est
-  l'accueil, « Continuer » mène une fois à ma ligue (créer avec un nom libre, rejoindre, ou jouer
+  l'accueil, « Continuer » mène une fois à ma ligue (créer avec un nom = **ton village ou ta
+  ville**, prérempli par le village du profil et qui le remplit s'il manque ; rejoindre, ou jouer
   sans), « Mon profil » rouvre l'étape 1 complète (pseudo, Insta, email, village, newsletter,
   règlement).
 - **Fiche de contact** (`net.enregistrerJoueur`, table `joueurs`) : elle ne part que quand elle
@@ -299,9 +306,9 @@ intégré d'Instagram d'abord**, portrait natif.
     `ligues_suspectes` (vingt pseudos, un appareil). Détection, pas prévention — c'est l'artiste
     qui remet le lot. Plafond mesuré par `outils/plafond.mjs`, à relever d'un `update` si le
     score parfait grimpe. ⚠️ Un plafond trop bas refuserait une vraie partie EN SILENCE.
-  - Écran de fin : **« Ta ligue a besoin de toi »** (rang de la ligue sur toutes les ligues,
-    points qui manquent pour passer celle du dessus, temps restant) au-dessus du classement
-    interne. Tiroir `#classement-sheet` : les ligues, et le top 50 individuel (la « super
+  - Écran de fin : la ligne « Ta ligue a besoin de toi » est masquée (trop de texte), le
+    classement interne reste. Plus de bouton MENU (on recharge pour y revenir) ; la demande
+    d'Insta dit « Voilà ton score ! Ton Insta, pour les résultats ». Tiroir `#classement-sheet` : les ligues, et le top 50 individuel (la « super
     ligue », classement bonus dont on ne parle pas en vidéo).
   - **Messages d'invitation** (`config.messagesInvitation`) : quatre formulations sur le ton du
     morceau, celle qui s'ouvre vient de la variante A/B, le joueur peut en choisir une autre, et
@@ -384,6 +391,11 @@ intégré d'Instagram d'abord**, portrait natif.
   la route, ce qui y roule et le joueur viennent APRÈS, nets. Le fond des halles (rampe,
   plancher) reste en deçà du seuil : on roule dessus. Les **étals du marché** sont simplifiés
   (un tas par cagette au lieu d'un cube par fruit) : ils prenaient 35 % d'une image.
+- **Clavier** (`cibleSaisie`, screens.js) : la carte de saisie ne bouge QUE si le clavier la
+  cacherait, et du strict nécessaire (recentrer la faisait glisser deux fois). `node outils/clavier.mjs`.
+- **Plage** : voile du fond et lumière dorée allégés (on ne voyait pas arriver les passants).
+- **HUD** : barre de progression plus épaisse (6 px) et plus basse, drapeau à sa droite ; sans
+  potes, la plaque dit « TOUT SEUL ».
 - **Contraste** : pièces cerclées de blanc PUIS de sombre, sol du blé / sable / Sud plus sourds,
   classe CSS `plage` (saturation 0,98, contraste 1,1) sur le canvas pendant la plage. Un
   premier plan tout en jaune clair noyait les pièces, les véhicules et les mouettes.
@@ -396,7 +408,9 @@ intégré d'Instagram d'abord**, portrait natif.
   chargement `chargerFantome` est à rebrancher quand la base existera).
 - **Porte de conversion** (`niveauPour`) : une demande à la fois — l'album d'abord, puis
   l'abonnement à PMC, puis libre. Mort → « Tombé ! » → CONTINUER / REJOUER passent par la même
-  porte. ⚠️ Le titre « Ajoute l'album à ta bibliothèque pour continuer la partie » est le choix
+  porte. **L'abonnement à PMC n'est demandé qu'à partir de la DEUXIÈME mort** (`jp2Morts`,
+  compté à l'ouverture de « Tombé ! »), et seulement depuis la carte de mort : le REJOUER de
+  l'écran de fin ne le demande jamais. Cas testés : `node outils/porte-echelle.mjs`. ⚠️ Le titre « Ajoute l'album à ta bibliothèque pour continuer la partie » est le choix
   de l'artiste ; le premier jeu l'évitait (règle Spotify : pas de contrepartie contre un ajout).
   Risque connu, assumé.
 - Ligue de test : **éteinte** (`config.ligueBeta: ""`). Remettre un code (et le créer en base)

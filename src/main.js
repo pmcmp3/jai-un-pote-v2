@@ -135,11 +135,11 @@ function marchandPas() {
 }
 
 // --- Pause -------------------------------------------------------------------
-let manualPaused = false, hiddenPaused = false, revivePaused = false;
+let manualPaused = false, hiddenPaused = false, revivePaused = false, invitePaused = false;
 let pauseStartedAt = 0;
-function isPaused() { return manualPaused || hiddenPaused || revivePaused; }
+function isPaused() { return manualPaused || hiddenPaused || revivePaused || invitePaused; }
 function applyPauseState() {
-  const next = revivePaused ? "revive" : hiddenPaused ? "silent" : manualPaused ? "muffled" : "running";
+  const next = revivePaused ? "revive" : hiddenPaused ? "silent" : manualPaused || invitePaused ? "muffled" : "running";
   audio.setPlaybackMode(next);
   if (next !== "running") audio.couperMarchand();
   if (next !== "running") {
@@ -493,14 +493,9 @@ function cibleConseil(tm) {
 // et un tap passe à l'écran suivant, puis fait repartir. Le panneau
 // « attention » n'a pas de projecteur : il se comprend seul.
 const PROJECTEURS = {
-  // La brique en DEUX écrans : ce qu'elle est, puis l'invincibilité seule —
-  // c'est elle qui change la façon de jouer, elle ne doit pas se lire en
-  // sous-titre d'un écran qu'on passe d'un tap.
-  lait: [
-    { titre: "BRIQUE DE LAIT = TURBO", sous: "Attrape-la : 5 secondes à fond, et tes points doublés." },
-    { titre: "TU ES INVINCIBLE !", sous: "Pendant ces 5 secondes, fonce dans tout : ce que tu touches explose, ça ne te coûte rien." },
-  ],
-  mouette: [{ titre: "ATTENTION, LES MOUETTES !", sous: "Elles volent à hauteur de saut : ne saute pas, roule dessous" }],
+  // UN écran, UNE idée, en quelques mots : on joue, on ne lit pas.
+  lait: [{ titre: "LAIT = INVINCIBLE", sous: "Fonce dans tout !" }],
+  mouette: [{ titre: "LES MOUETTES !", sous: "Ne saute pas : roule dessous" }],
 };
 const projo = { type: null, x: 0, y: 0, r: 40, age: 0, page: 0 };
 function projoLancer(type, x, y, r) {
@@ -630,6 +625,7 @@ function requestGameStart(opts = {}) {
   if (screens.getParties() === 0) net.evenement("premiere_course", { pseudo: screens.getPseudo(), source: screens.getSource(), ligue: screens.getLigue() ? screens.getLigue().code : null });
   conseilReset();
   screens.compterPartie();
+  game.invitePrevue = !game.sprint && screens.doitProposerInvite();
   poserJetpack();
   bruitages.prechargerVoix();
 }
@@ -679,6 +675,7 @@ function restartGame(opts = {}) {
   startRequested = true;
   conseilReset();
   screens.compterPartie();
+  game.invitePrevue = !game.sprint && screens.doitProposerInvite();
   poserJetpack();
   bruitages.prechargerVoix();
 }
@@ -972,6 +969,14 @@ function toucherJoueur(ev) {
     if (!game.invincibleAnnonce) { game.invincibleAnnonce = true; pousserPopup("TURBO : TU EXPLOSES TOUT !", JAUNE); }
     return;
   }
+  // En vol au jetpack, le joueur ne contrôle que l'altitude (le tap ne fait
+  // rien) : ce qu'il croise en l'air (mouette…) est balayé, jamais un choc.
+  if (jet.reste > 0) {
+    marquerTombe(ev, tMonde());
+    ejecter(ev, tMonde());
+    semerSparkles(player.u, player.v, 10, "#ffffff");
+    return;
+  }
   if (parDessus(ev)) { ecraser(ev); return; }
   // Le cri de ce qu'on a percuté (poule, vache…) ; pour un humain, la voix
   // suit la personne (homme / femme).
@@ -1072,6 +1077,16 @@ function step(dt) {
   if (isPaused()) return;
 
   const now = clock.now();
+  // Deuxième partie : le joueur roule ~1,5 s, puis la pause « invite des
+  // potes » (jamais pendant un turbo, un vol ou un tuto).
+  if (game.invitePrevue && now >= 1.5 && game.turbo <= 0 && jet.reste <= 0 && conseil.r === null && !projo.type) {
+    game.invitePrevue = false;
+    invitePaused = true;
+    applyPauseState();
+    screens.hidePauseButton();
+    screens.montrerInvitePotes(() => { invitePaused = false; applyPauseState(); if (!game.ended) screens.showPauseButton(); });
+    return;
+  }
   const phys = jumpPhysics();
   // Ralenti du tuto contextuel : le monde avance à `ralenti`, la musique non.
   const dtReel = dt;
@@ -1857,11 +1872,12 @@ const VOILE_JOUR = [238, 234, 226], VOILE_NUIT = [18, 22, 44];
 function voilerLeFond() {
   const n = scene.getNight();
   const c = VOILE_JOUR.map((x, i) => Math.round(x + (VOILE_NUIT[i] - x) * n));
-  // Sur la PLAGE le voile s'épaissit (21 novembre 2026 : « un vrai sujet de
-  // contraste […] difficile de comprendre ce qui se passe entre les voitures
-  // et les gens ») : sable, ciel et baigneurs du fond pâlissent, ce qui roule
-  // sur la route garde toute sa couleur.
-  const a = 0.42 - 0.1 * n + 0.22 * plageFondu * (1 - n);
+  // Sur la PLAGE le voile s'AMINCIT : épais, il délavait tout le fond en un
+  // rose laiteux où les voitures claires et les baigneurs se perdaient
+  // (« c'est trop clair, bizarre derrière […] je ne vois pas les gens
+  // arriver »). Le fond garde ses couleurs de couchant, plus sombres que ce
+  // qui roule au premier plan.
+  const a = 0.42 - 0.1 * n - 0.14 * plageFondu * (1 - n);
   const y = scene.project(VOILE_U, scene.getVCentre(), 0).y;
   // Un aplat simple (un dégradé plein écran coûtait ~0,3 ms à CPU ×4).
   ctx.save();

@@ -1482,3 +1482,22 @@ de maintenant ».
 - Règlement : nouvelles dates, parties d'avant le 20 déc. exclues, annonce Instagram le
   3 janv. à 18 h. ⚠️ Clôture et annonce à la même heure (choix de l'artiste) : la vérification
   des premiers (article 5) se fait après l'annonce, sous réserve.
+
+## Retours téléphone du 20 décembre 2026 (Safari puis Instagram, joueur neuf)
+
+« Les gens, ils jouent à un jeu, ils lisent pas » ; « S'abonner sur Spotify à PMC, c'est quand
+la personne, elle meurt une deuxième fois » ; « à la deuxième partie, tu dis attention, pour
+avoir un meilleur score, je te conseille d'inviter des potes dans ta ligue […] C'est vraiment
+le plus important ».
+
+- Invitation des potes sortie de l'explication du départ ; pause dédiée au début de la
+  2e partie (événements `invite_pause_vue`/`_clic` pour comparer au reste du funnel).
+- Abonnement PMC : seulement à partir de la 2e mort, jamais sur le REJOUER de fin.
+- Écran de fin : bouton MENU retiré, « Ta ligue a besoin de toi » masqué, « Ta ligue peut
+  gagner le concours, laisse ton Insta » → « Voilà ton score ! ».
+- Projecteurs réduits à un écran (« LAIT = INVINCIBLE »), « Tape, tiens, re-tape » retiré.
+- Ligue = nom du village. Plage moins délavée. Barre de progression plus grosse, drapeau plus
+  bas. Jetpack recollé au dos. Jetpack + mouette : la mouette est balayée (le joueur
+  « appuyait, il ne se passait rien »). Clavier : plus de double glissement de la carte.
+- Pas fait : le réparateur de lampadaire (optionnel), les lampadaires « à défaut » non
+  reproduits en capture.

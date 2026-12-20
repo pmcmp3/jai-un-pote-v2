@@ -101,7 +101,7 @@ for (const cas of CAS) {
   // Première ouverture : l'estimation du clavier peut laisser un petit
   // « posé » (≤ 12 px) ; la deuxième fois, la hauteur est connue : rien.
   const yoyo = Math.min(s1.monte, s1.descend) > 12 || s2.descend > 2;
-  const bon = dedans && !yoyo && Math.abs(margeH - margeB) <= 12 && ferme.titre !== "none" && Math.abs(champ2.haut - ouvert.haut) <= 2 && !erreurs.length;
+  const bon = dedans && !yoyo && margeH >= 8 && margeB >= 8 && Math.min(margeB, ferme.haut - ouvert.haut + 99) >= 0 && (margeB <= 14 || ouvert.haut === ferme.haut) && ferme.titre !== "none" && Math.abs(champ2.haut - ouvert.haut) <= 2 && !erreurs.length;
   if (bon) ok += 1;
   console.log(`${bon ? "OK " : "NON"} ${cas.nom.padEnd(20)} zone ${zoneHaut}–${zoneBas} · carte ${ouvert.haut}–${ouvert.bas} (marges ${margeH} / ${margeB}) · trajet 1 : monte ${s1.monte} px, redescend ${s1.descend} px · 2e fois : monte ${s2.monte}, redescend ${s2.descend} · champ suivant ${champ2.haut - ouvert.haut >= 0 ? "+" : ""}${champ2.haut - ouvert.haut} px · fermé : carte ${ferme.haut}–${ferme.bas}, titre ${ferme.titre}${erreurs.length ? " · ERREURS " + erreurs.join(" | ") : ""}`);
   await contexte.close();
