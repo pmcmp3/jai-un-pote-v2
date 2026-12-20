@@ -51,17 +51,19 @@ console.log("focus pseudo (60 ms) :", JSON.stringify(await mesureChamp("#pseudo-
 await page.setViewportSize({ width: 375, height: hauteur - 336 - 44 }); await attendre(400);
 await photo("50b-premiere-clavier");
 console.log("clavier ouvert, pseudo :", JSON.stringify(await mesureChamp("#pseudo-input")));
-await page.tap("#ville-input"); await attendre(300);
-await photo("50c-premiere-clavier-ville");
-console.log("clavier ouvert, ville :", JSON.stringify(await mesureChamp("#ville-input")));
 await page.evaluate(() => document.activeElement.blur());
 await page.setViewportSize({ width: 375, height: hauteur }); await attendre(700);
 await photo("50d-premiere-clavier-ferme");
 console.log("clavier fermé :", JSON.stringify(await mesureChamp("#pseudo-input")), "centre", await page.evaluate(() => getComputedStyle(document.getElementById("overlay")).getPropertyValue("--centre")));
 await page.fill("#pseudo-input", "paul");
-// L'Insta est obligatoire depuis le concours : sans lui, « Continuer » reste éteint.
-await page.fill("#insta-input", "paul.mp3");
-await page.click("#step1-next"); await attendre(400);
+// Premier passage : le pseudo seul, et son bouton lance la course
+// (outils/depart-rapide.mjs suit ce chemin jusqu'au bout).
+const rapide = await page.evaluate(() => ({ insta: document.getElementById("insta-input").getClientRects().length, bouton: document.getElementById("step1-next").textContent.trim(), actif: !document.getElementById("step1-next").disabled }));
+console.log("premier passage :", JSON.stringify(rapide));
+if (rapide.insta || rapide.bouton !== "Jouer" || !rapide.actif) throw new Error("premier passage : on attend le pseudo seul et « Jouer »");
+// La suite (cycliste puis ligue) est celle d'un joueur qui a déjà roulé une fois.
+await page.evaluate(() => localStorage.setItem("jp2Pseudo", "paul"));
+await page.reload(); await attendre(3400);
 await photo("51a-premiere-cycliste");
 console.log("bouton cycliste :", await page.textContent("#play-button"));
 await page.click("#play-button"); await attendre(400);

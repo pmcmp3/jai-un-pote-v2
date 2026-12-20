@@ -684,9 +684,10 @@ function restartGame(opts = {}) {
 }
 
 // --- Mort / fin ------------------------------------------------------------------
-function mourir() {
+function mourir(ev) {
   conseilCouper();
-  net.evenement("mort", { pseudo: screens.getPseudo() || null, source: screens.getSource(), ligue: screens.getLigue() ? screens.getLigue().code : null, details: { partie: screens.getParties(), temps: Math.round(Math.max(0, clock.now())), score: Math.floor(game.metres), seconde: game.reviveOffered } });
+  // `cause` : ce qui a tué (tracteur, poule, boue…) — dit OÙ la course devient injuste.
+  net.evenement("mort", { pseudo: screens.getPseudo() || null, source: screens.getSource(), ligue: screens.getLigue() ? screens.getLigue().code : null, details: { partie: screens.getParties(), temps: Math.round(Math.max(0, clock.now())), score: Math.floor(game.metres), seconde: game.reviveOffered, cause: (ev && ev.kind) || null } });
   game.sansFaute = false;
   triggerShake(10, 0.6);
   damageFlash = 1;
@@ -1004,7 +1005,7 @@ function toucherJoueur(ev) {
     pousserPopup(perdus.length > 1 ? `−${perdus.length} POTES` : "−1 POTE", ROUGE);
     armerRachat();
   } else {
-    mourir();
+    mourir(ev);
   }
 }
 
@@ -2250,6 +2251,8 @@ if (debugOverlay.isEnabled()) {
     eclats: () => eclats.length,
     conseil: () => ({ ...conseil, ralenti }),
     chocs: () => chocs.slice(),
+    // Un choc de ce type, là où est le joueur (hors du conseil et de tout bouclier).
+    choc: (kind) => toucherJoueur({ kind, r: player.v + 0.5 }),
     forcerJetpack: () => { jetpackForce = true; poserJetpack(); return jet.r; },
     jetPieces: () => jet.pieces.filter((c) => !c.pris).map((c) => ({ v: c.v, h: c.h })),
     conversion: () => screens.niveauConversionCourant(),

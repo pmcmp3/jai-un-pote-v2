@@ -19,6 +19,7 @@ const TESTS = [
   ["menu-android", ["outils/menu-android.mjs"], {}, "choisir une puce ne fait rien bouger"],
   ["clavier", ["outils/clavier.mjs"], {}, "la carte reste en vue quand le clavier s'ouvre"],
   ["premiere", ["outils/premiere.mjs"], {}, "première visite façon Instagram, de bout en bout"],
+  ["depart-rapide", ["outils/depart-rapide.mjs"], {}, "joueur neuf : un pseudo et on roule, l'Insta demandé à la fin, suivi des champs, de la mort et des sorties"],
   ["volumes", ["outils/volumes.mjs"], {}, "curseurs Musique / Effets"],
   ["sons", ["outils/sons-course.mjs"], {}, "course entière : sons dans leur décor, aucune erreur"],
   ["perf", ["outils/perf-plage.mjs"], {}, "une image coûte moins de 8,3 ms à CPU ×4"],

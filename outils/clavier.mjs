@@ -72,8 +72,9 @@ for (const cas of CAS) {
   await suivre(600);
   const ouvert = await mesure();
   await page.screenshot({ path: `${sorties}61-clavier-${cas.nom}.png` });
-  // Champ suivant : rien ne doit bouger.
-  await page.tap("#insta-input");
+  // Champ suivant (au premier passage il n'y a que le pseudo : on le
+  // retouche) : rien ne doit bouger.
+  await page.tap((await page.isVisible("#insta-input")) ? "#insta-input" : "#pseudo-input");
   await page.waitForTimeout(400);
   const champ2 = await mesure();
   // Fermeture du clavier.

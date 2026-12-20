@@ -104,9 +104,17 @@ for (const [w, h, appareil] of ECRANS) {
     await page.waitForFunction(() => document.getElementById("pseudo-input") && getComputedStyle(document.getElementById("overlay")).display !== "none", null, { timeout: 20000 });
     await page.waitForTimeout(6000);
     await passer("inscription vide");
-    await page.fill("#pseudo-input", "pmc"); await page.fill("#insta-input", "pmc.mp3");
-    await clic("#step1-next");
+    await page.fill("#pseudo-input", "pmc");
+    await passer("inscription remplie");
+    // Pseudo enregistré, sans Insta : l'écran de fin montrera la demande d'Insta.
+    await page.evaluate(() => localStorage.setItem("jp2Pseudo", "pmc"));
+    await page.reload();
+    await page.waitForFunction(() => !document.getElementById("play-button").disabled, null, { timeout: 20000 });
     await passer("mon cycliste");
+    await clic("#step3-profil");
+    await page.evaluate(() => { const d = document.getElementById("plus-contact"); if (d) d.open = true; });
+    await passer("mon profil");
+    await clic("#step1-next");
     await clic("#step3-ligue");
     await passer("ma ligue sans ligue");
     await page.evaluate(() => localStorage.setItem("jp2Ligue", JSON.stringify({ code: "LESECUREUILSDETE", nom: "Les Écureuils d'Été", membres: [{ nom: "pmc", skin: null }, { nom: "lola", skin: null }, { nom: "tom_le_plus_rapide_du_monde", skin: null }] })));

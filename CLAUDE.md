@@ -210,12 +210,16 @@ intégré d'Instagram d'abord**, portrait natif.
   tranche ce qui sonne faux.
 
 ### Menus, ligues, conversion (`screens.js`, `net.js`)
-- Premier passage : pseudo + **Insta OBLIGATOIRE** (c'est par là qu'on prévient la ligue
-  gagnante), email et village facultatifs, case newsletter séparée, lien vers le règlement →
-  mon cycliste (homme/femme, VTT / Grand Bi / vélo enfant, maillot, chapeau — casquette, bob ou
-  paille, **plus de « aucun »** depuis le 15 novembre 2026) → ma ligue (créer
-  avec un nom libre, rejoindre, ou jouer sans). Ensuite le cycliste est l'accueil. Un habitué
-  sans Insta repasse UNE fois par l'étape 1.
+- **Départ rapide** : au tout premier passage (aucun pseudo enregistré, hors bêta), l'étape 1
+  ne montre QUE le pseudo et son bouton « Jouer » lance la course (explication comprise) — ni
+  Insta, ni village, ni cycliste, ni ligue avant d'avoir joué (classe `#onboarding.rapide`,
+  champs `.rapide-off`). Motif : 56 % des visiteurs quittaient le menu avant leur première course.
+  L'**Insta** (c'est par là qu'on prévient la ligue gagnante) est demandé sur l'**écran de fin**
+  (`#end-insta`) tant qu'il manque ; il n'est plus exigé nulle part. Ensuite : mon cycliste
+  (homme/femme, VTT / Grand Bi / vélo enfant, maillot, chapeau — casquette, bob ou paille) est
+  l'accueil, « Continuer » mène une fois à ma ligue (créer avec un nom libre, rejoindre, ou jouer
+  sans), « Mon profil » rouvre l'étape 1 complète (pseudo, Insta, email, village, newsletter,
+  règlement).
 - **Fiche de contact** (`net.enregistrerJoueur`, table `joueurs`) : elle ne part que quand elle
   CHANGE, et seulement si elle porte de quoi joindre quelqu'un. ⚠️ Table en insertion seule,
   AUCUNE règle de lecture : les contacts sont illisibles avec la clé publique, ils se lisent
@@ -331,7 +335,10 @@ intégré d'Instagram d'abord**, portrait natif.
   course_finie, porte_vue, clic_album, clic_suivre, ecouter_album, continuer, rejouer,
   fin_vue, partage_ouvert, invitation_envoyee (avec `depuis`), invitation_ouverte,
   invitation_acceptee, cachee/revenue (avec `ou` : chargement, menu-…, explication, course,
-  pause, mort, fin), retour_beta, et `clic` (6 décembre 2026 : chaque bouton touché, `bouton` + `ou` +
+  pause, mort, fin ; `via` : cachee ou pagehide, une seule ligne par sortie), retour_beta,
+  depart_rapide, insta_demandee/insta_donnee (écran de fin), `champ` (`champ` : pseudo, insta,
+  ville, email, insta_fin ; `action` : touche ou rempli ; une fois par visite, jamais la valeur),
+  `mort.cause` (ce qui a tué : tracteur, poule, boue…), et `clic` (6 décembre 2026 : chaque bouton touché, `bouton` + `ou` +
   `temps`, sans pseudo ni ligue ; un bouton sans `id` prend `data-bouton`). Vues `tb_clics`,
   `tb_clics_heures`, `tb_parties`, `tb_sejours` (`supabase/SUIVI-CLICS-A-COLLER.sql`), lues par
   l'écran Jeu de PMC Publisher ; test `outils/clics.mjs`. `arrivee` note aussi la provenance de la
@@ -468,6 +475,7 @@ chaque choc payé vibre.
   aucune récompense dans un obstacle ou un véhicule (`conflits`), chaque obstacle percuté
   coûte et vibre (`collisions`), petite bête écrasée par le dessus sans coût (`ecraser`), un tap = un saut sur Android, tutos sur route
   dégagée, menu stable sur Android, clavier sur 6 téléphones, première visite façon Instagram,
+  joueur neuf qui roule avec un pseudo et donne son Insta à la fin (`depart-rapide`),
   curseurs de son, course entière sans erreur avec les sons dans leur décor, < 8,3 ms par image
   à CPU ×4 (`perf` ; une machine très chargée peut le faire monter), page servie sans réseau quel
   que soit le lien et `?9` qui recharge proprement (`hors-ligne`), build qui tourne.

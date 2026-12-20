@@ -54,11 +54,18 @@ async function passer(nom) {
   if (detail) for (const v of r) console.log(`   ${v.id} — ${v.aide}\n     ${v.cibles.join("\n     ")}`);
 }
 
+// Premier passage : le pseudo seul, et « Jouer ».
 await page.fill("#pseudo-input", "pmc");
-await page.fill("#insta-input", "pmc.mp3");
 await passer("inscription");
-await page.click("#step1-next");
+// Pseudo enregistré, sans Insta : l'écran de fin montrera la demande d'Insta.
+await page.evaluate(() => localStorage.setItem("jp2Pseudo", "pmc"));
+await page.reload();
+await page.waitForFunction(() => !document.getElementById("play-button").disabled, null, { timeout: 20000 });
 await passer("cycliste ou ligue");
+await page.click("#step3-profil");
+await page.evaluate(() => { const d = document.getElementById("plus-contact"); if (d) d.open = true; });
+await passer("mon profil");
+await page.click("#step1-next");
 await page.evaluate(() => { if (window.__pote) document.querySelector('[data-step="2"]'); });
 await page.click("#step3-ligue").catch(() => {});
 await passer("ma ligue");

@@ -1447,3 +1447,22 @@ Retours pris à l'oral pendant qu'une amie jouait (village « Bobville », ligue
   (seulement chez qui a rejoué juste après un turbo ou un « Continuer » tardif) : ils sont
   dans la base, rien ne les distingue.
 
+## 20 décembre 2026 — un pseudo et on roule
+
+Lecture du tableau de bord (62 visites, 40 joueurs, 16 ont roulé) : **56 % des visiteurs
+quittent le menu avant leur première course**, et les invitations ne donnent aucune course.
+Le menu demandait trois écrans avant de jouer, le premier exigeant pseudo ET Insta. Demande :
+« avance sur ce qui te semble le plus cohérent et fais bien les tests qu'il faut ».
+
+- **Départ rapide** : au premier passage, le pseudo seul, et « Jouer » lance la course. Le
+  cycliste et la ligue viennent après la première course, par « Menu ».
+- **L'Insta passe sur l'écran de fin** : « Ta ligue peut gagner le concours : laisse ton Insta,
+  qu'on te prévienne. » Il n'est plus obligatoire : la décision « identité = pseudo + Insta »
+  tient toujours pour le concours, mais on le demande au moment où le joueur a une course à
+  défendre, plus comme péage avant d'avoir joué.
+- **Suivi ciblé** pour la prochaine lecture : quel champ fait partir (`champ` touché/rempli),
+  combien donnent leur Insta à la fin (`insta_demandee` → `insta_donnee`), ce qui tue
+  (`mort.cause`), et les sorties que `visibilitychange` ne voit pas (`pagehide`, fermeture du
+  navigateur intégré d'Instagram).
+- Test `outils/depart-rapide.mjs` (joueur neuf de bout en bout, dans `npm run verif`).
+

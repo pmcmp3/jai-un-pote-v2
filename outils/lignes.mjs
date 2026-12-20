@@ -68,11 +68,15 @@ for (const largeur of [320, 360, 375, 390, 412, 430]) {
   await page.goto(`http://localhost:${port}/?debug&base`);
   await page.waitForTimeout(5800);
   await noter("inscription");
-  await page.evaluate(() => { const d = document.getElementById("plus-contact"); if (d) d.open = true; });
-  await noter("inscription, détails ouverts");
-  await page.fill("#pseudo-input", "pmc"); await page.fill("#insta-input", "pmc.mp3");
-  await page.click("#step1-next");
+  // Pseudo enregistré, sans Insta : l'écran de fin montrera la demande d'Insta.
+  await page.evaluate(() => localStorage.setItem("jp2Pseudo", "pmc"));
+  await page.reload();
+  await page.waitForFunction(() => !document.getElementById("play-button").disabled, null, { timeout: 20000 });
   await noter("mon cycliste");
+  await page.click("#step3-profil");
+  await page.evaluate(() => { const d = document.getElementById("plus-contact"); if (d) d.open = true; });
+  await noter("mon profil, détails ouverts");
+  await page.click("#step1-next");
   await page.click("#step3-ligue");
   await noter("ma ligue");
   await page.evaluate(() => localStorage.setItem("jp2Ligue", JSON.stringify({ code: "ESSAI", membres: [{ nom: "pmc", skin: null }, { nom: "lola", skin: null }] })));

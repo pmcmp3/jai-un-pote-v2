@@ -236,6 +236,17 @@ export function setStep(n) {
 // Ensuite, le cycliste est l'accueil avec JOUER, la ligue reste à un tap
 // (« Ma ligue »).
 const CLE_LIGUE_VUE = "jp2LigueVue";
+// DÉPART RAPIDE : au tout premier passage (aucun pseudo enregistré), l'étape 1
+// ne demande que le pseudo et son bouton lance la course — ni Insta, ni
+// cycliste, ni ligue avant d'avoir joué. L'Insta est demandé sur l'écran de
+// fin (#end-insta) ; le cycliste et la ligue viennent par « Menu ».
+let rapide = false;
+function poserRapide(on) {
+  rapide = on;
+  onboarding.classList.toggle("rapide", on);
+  const b = $("step1-next");
+  if (b) b.textContent = on ? "Jouer" : "Continuer";
+}
 function premierPassage() { return ligueDispo() && !ligue && !lsGet(CLE_LIGUE_VUE); }
 function majBoutonJouer() {
   const premier = premierPassage();
@@ -1510,6 +1521,7 @@ function majSprint() {
 // les polices et de préchauffer le moteur (main.js,
 // prechauffer()). La barre ne dépasse jamais ce qui est VRAIMENT chargé.
 let loadingDone = false;
+let syncEtape1 = () => {}; // posé par init() : réveille le bouton de l'étape 1
 const loadingT0 = performance.now();
 const ETAPES = ["Le morceau arrive", "Les potes s'échauffent", "La route se construit", "Les poules se placent", "C'est prêt"];
 let prechauffe = 0; // 0..1, rempli par main.js
@@ -1522,6 +1534,7 @@ export function syncLoadingUi() {
     loadingLabel.textContent = "Son indisponible, le jeu reste jouable";
     suivi("chargement_fini", { secondes: Math.round((performance.now() - loadingT0) / 100) / 10, son: false });
     playButton.disabled = false;
+    syncEtape1();
     setTimeout(finSplash, 1500);
     return;
   }
@@ -1532,7 +1545,7 @@ export function syncLoadingUi() {
   const pct = Math.round(p * 100);
   loadingFill.style.width = `${pct}%`;
   loadingLabel.textContent = `${ETAPES[Math.min(ETAPES.length - 1, Math.floor(p * ETAPES.length))]} · ${pct} %`;
-  if (p >= 1) { loadingDone = true; loadingBlock.classList.add("done"); finSplash(); majBoutonJouer(); suivi("chargement_fini", { secondes: Math.round((performance.now() - loadingT0) / 100) / 10, son: true }); }
+  if (p >= 1) { loadingDone = true; loadingBlock.classList.add("done"); finSplash(); majBoutonJouer(); syncEtape1(); suivi("chargement_fini", { secondes: Math.round((performance.now() - loadingT0) / 100) / 10, son: true }); }
 }
 // Le menu reste INERTE (ni tap ni focus possibles) tant que l'écran de
 // chargement est là, et jusqu'à la fin de son fondu : dans Instagram, le
@@ -1574,7 +1587,30 @@ export function showEndScreen({ metres, potesMax, record, fin, sprint, scoreMax 
   endBest.classList.add("hidden");
   $("end-eyebrow").textContent = sprint ? "Sprint du dimanche" : "Ta course";
   void potesTxt;
+  majInstaFin();
   setTimeout(() => { setView("end"); showOverlay(); }, fin ? 1500 : 600);
+}
+// L'Insta qu'on n'a pas demandé au départ : sur l'écran de fin, tant qu'il
+// manque. C'est par là qu'on prévient la ligue gagnante du concours.
+function majInstaFin() {
+  const form = $("end-insta");
+  if (!form) return;
+  const manque = !lsGet(CLE_INSTA) && !enBeta() && Boolean(getPseudo());
+  form.classList.toggle("hidden", !manque);
+  if (manque) { $("end-insta-input").value = ""; suivi("insta_demandee"); }
+}
+function envoyerInstaFin(e) {
+  if (e) e.preventDefault();
+  const champ = $("end-insta-input");
+  const val = champ.value.trim().replace(/^@+/, "");
+  if (!val) { champ.focus(); return; }
+  champ.blur();
+  instaInput.value = val;
+  lsSet(CLE_INSTA, getInsta());
+  envoyerFiche();
+  suivi("insta_donnee");
+  $("end-insta").classList.add("hidden");
+  annoncer("Merci, ton Insta est noté.");
 }
 
 // --- Retour des testeurs (bêta fermée) -------------------------------------------
@@ -1833,23 +1869,40 @@ export function init(d) {
   if (newsletterInput) newsletterInput.checked = lsGet(CLE_NEWSLETTER) === "1";
   villeInput.value = lsGet(CLE_VILLE) || "";
   const step1Next = $("step1-next");
-  const syncPlay = () => { majBoutonJouer(); step1Next.disabled = getPseudo().length === 0 || getInsta().length === 0; };
-  // « Continuer » dépend du pseudo ET de l'Insta : les deux champs réveillent
-  // le bouton, sinon on pourrait remplir l'Insta sans qu'il s'allume.
+  // Seul le pseudo est exigé ; en départ rapide, le bouton attend aussi la fin
+  // du chargement puisqu'il lance la course.
+  const syncPlay = () => { majBoutonJouer(); step1Next.disabled = getPseudo().length === 0 || (rapide && !loadingDone); };
+  syncEtape1 = syncPlay;
   pseudoInput.addEventListener("input", syncPlay);
   instaInput.addEventListener("input", syncPlay);
-  // Entrée sur le pseudo = passer à l'Insta ; Entrée sur l'Insta = Continuer.
-  pseudoInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); instaInput.focus(); } });
+  // Entrée sur le pseudo : lance la course en départ rapide, sinon passe à
+  // l'Insta ; Entrée sur l'Insta = Continuer.
+  pseudoInput.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (!rapide) { instaInput.focus(); return; }
+    if (!step1Next.disabled) { pseudoInput.blur(); step1Next.click(); }
+  });
   instaInput.addEventListener("keydown", (e) => { if (e.key === "Enter" && !step1Next.disabled) { e.preventDefault(); instaInput.blur(); step1Next.click(); } });
   brancherCentrage();
   syncPlay();
   // Page cachée (appli quittée, onglet fermé, retour à Instagram) puis
   // revenue : où, et à quel moment de la course. La dernière « cachée » d'une
   // visite, c'est l'endroit où l'on a quitté le jeu.
+  // `cachee` : la page passe en arrière-plan ou se ferme. `pagehide` rattrape
+  // les fermetures qu'aucun visibilitychange n'annonce (onglet tué, retour
+  // arrière, navigateur intégré d'Instagram) — une seule ligne par sortie.
+  let sortieNotee = false;
+  const noterSortie = (via) => {
+    if (sortieNotee) return;
+    sortieNotee = true;
+    suivi("cachee", { ou: ou(), temps: Math.round(deps.tempsCourse ? deps.tempsCourse() : 0), via, ...(loadingDone ? {} : { chargement: Math.round((performance.now() - loadingT0) / 100) / 10 }) });
+  };
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") suivi("cachee", { ou: ou(), temps: Math.round(deps.tempsCourse ? deps.tempsCourse() : 0) });
-    else suivi("revenue", { ou: ou() });
+    if (document.visibilityState === "hidden") noterSortie("cachee");
+    else { sortieNotee = false; suivi("revenue", { ou: ou() }); }
   });
+  window.addEventListener("pagehide", () => noterSortie("pagehide"));
   // En capture : l'écran noté est celui où l'on touche, avant que le bouton n'en change.
   document.addEventListener("click", suivreClic, true);
   // La boucle du début du morceau tourne pendant le menu : elle part au
@@ -1861,16 +1914,25 @@ export function init(d) {
     if (!deps.isGameStartRequested()) audio.lancerBoucleMenu();
   };
   GESTES.forEach((t) => document.addEventListener(t, premierGeste, true));
-  [pseudoInput, instaInput, villeInput, emailInput].filter(Boolean).forEach((inp) => ["pointerdown", "touchstart", "touchmove", "mousedown"].forEach((t) => inp.addEventListener(t, (e) => e.stopPropagation())));
+  [pseudoInput, instaInput, villeInput, emailInput, $("end-insta-input")].filter(Boolean).forEach((inp) => ["pointerdown", "touchstart", "touchmove", "mousedown"].forEach((t) => inp.addEventListener(t, (e) => e.stopPropagation())));
+  // Les champs : touché (focus) puis rempli, une fois par visite chacun —
+  // pour voir lequel fait partir les gens. Jamais la valeur saisie.
+  const champsVus = new Set();
+  [["pseudo", pseudoInput], ["insta", instaInput], ["ville", villeInput], ["email", emailInput], ["insta_fin", $("end-insta-input")]].forEach(([nom, inp]) => {
+    if (!inp) return;
+    const noter = (action) => { const k = `${nom}:${action}`; if (champsVus.has(k)) return; champsVus.add(k); net.evenement("champ", { source: getSource(), details: { champ: nom, action, ou: ou(), partie: getParties() } }); };
+    inp.addEventListener("focus", () => noter("touche"));
+    inp.addEventListener("change", () => { if (inp.value.trim()) noter("rempli"); });
+  });
   step1Next.addEventListener("click", () => {
     if (!getPseudo()) { pseudoInput.focus(); return; }
-    if (!getInsta()) { instaInput.focus(); return; }
+    if (rapide) { if (!loadingDone) return; suivi("depart_rapide"); startGame(); return; }
     enregistrerProfil(); setStep(3);
   });
   $("step2-next").addEventListener("click", () => { if (!loadingDone) return; lsSet(CLE_LIGUE_VUE, "1"); if (getPseudo().length === 0) { setStep(1); return; } startGame(); });
   $("step2-back").addEventListener("click", () => setStep(3));
   $("step3-ligue").addEventListener("click", () => setStep(2));
-  $("step3-profil").addEventListener("click", () => setStep(1));
+  $("step3-profil").addEventListener("click", () => { poserRapide(false); syncPlay(); setStep(1); });
   playButton.addEventListener("click", () => {
     if (getPseudo().length === 0) { setStep(1); pseudoInput.focus(); return; }
     if (premierPassage()) { lsSet(CLE_LIGUE_VUE, "1"); setStep(2); return; }
@@ -1882,6 +1944,7 @@ export function init(d) {
   // boucle et gèle la page — syncLoadingUi relit le champ à la fin du
   // chargement, l'input le relit à chaque frappe.
 
+  $("end-insta").addEventListener("submit", envoyerInstaFin);
   $("end-retour").addEventListener("click", ouvrirRetour);
   retourInput.addEventListener("input", majCompteurRetour);
   ["pointerdown", "touchstart", "touchmove", "mousedown"].forEach((t) => retourSheet.addEventListener(t, (e) => e.stopPropagation()));
@@ -1955,5 +2018,7 @@ export function init(d) {
   appliquerModeBeta();
   setView("onboarding");
   // Habitué → directement « Mon cycliste » ; invitation → « Ma ligue » ; sinon l'inscription.
-  setStep(!lsGet(CLE_PSEUDO) || !lsGet(CLE_INSTA) ? 1 : (ligue && ligue.enAttente) ? 2 : 3);
+  poserRapide(!lsGet(CLE_PSEUDO) && !enBeta());
+  syncPlay();
+  setStep(!lsGet(CLE_PSEUDO) ? 1 : (ligue && ligue.enAttente) ? 2 : 3);
 }
