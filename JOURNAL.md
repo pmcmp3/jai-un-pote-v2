@@ -1466,3 +1466,19 @@ Le menu demandait trois écrans avant de jouer, le premier exigeant pseudo ET In
   navigateur intégré d'Instagram).
 - Test `outils/depart-rapide.mjs` (joueur neuf de bout en bout, dans `npm run verif`).
 
+
+## 20 décembre 2026 — concours de Noël, remise à zéro
+
+Demandé : « le concours, on va le démarrer pour Noël […] on donnera la réponse le dimanche 3 à
+18 h […] les résultats seront annoncés sur Instagram », puis « tu repars tout à zéro à partir
+de maintenant ».
+
+- Base : `supabase/REMISE-A-ZERO-NOEL.sql` exécuté dans le SQL Editor. Ouverture 20 déc.
+  15 h 45, clôture 3 janv. 2027 18 h (heure de Paris). 11 scores archivés dans
+  `archive.ligue_scores_noel_2026` (rattrapable, requête de retour en bas du fichier), 0 en jeu,
+  ligues et fiches joueurs gardées.
+- Jeu : `concoursFin` (repli) au 3 janv. 18 h, record local sous une nouvelle clé
+  (`jp2RecordNoel`), cache `jp2-v53`.
+- Règlement : nouvelles dates, parties d'avant le 20 déc. exclues, annonce Instagram le
+  3 janv. à 18 h. ⚠️ Clôture et annonce à la même heure (choix de l'artiste) : la vérification
+  des premiers (article 5) se fait après l'annonce, sous réserve.

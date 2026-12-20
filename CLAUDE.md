@@ -241,7 +241,13 @@ intégré d'Instagram d'abord**, portrait natif.
   chaque pote de ta ligue* ; à la clôture, **le premier du classement général gagne** et fait un
   morceau avec PMC et ses potes. ⚠️ Le tirage au sort entre les 3 premiers a été **abandonné le
   13 novembre 2026** (« on prendra le premier du classement général ») : une ligue soudée occupait
-  mécaniquement tout le podium, le tirage n'arbitrait donc rien. Clôture le **dimanche 22 novembre 2026 à 12 h**.
+  mécaniquement tout le podium, le tirage n'arbitrait donc rien. ⚠️ **CONCOURS DE NOËL** (20 décembre 2026, demandé : « tu repars tout à zéro à partir de
+  maintenant ») : ouvert le **20 décembre 2026 à 15 h 45**, clôture le **dimanche 3 janvier 2027 à
+  18 h** (heure de Paris), résultat annoncé sur Instagram (@pmc.mp3) le même jour à 18 h.
+  Remise à zéro par `supabase/REMISE-A-ZERO-NOEL.sql` : les 11 scores d'avant sont DÉPLACÉS dans
+  `archive.ligue_scores_noel_2026` (schéma non exposé par PostgREST, vérifié : 406), jamais
+  effacés ; ligues, membres et fiches joueurs gardés. Record local du téléphone : clé
+  `jp2RecordNoel` (ex-`jp2Record`), pour que l'ancien « Meilleur score » ne s'affiche plus.
   - **Boost et commission sont deux mécaniques séparées** : le boost (+10 % par pote, ×3 max)
     multiplie les points pendant la course ; la commission s'ajoute dans le classement, sur les
     records et jamais sur les totaux. Taux : `concours.commission` (la base calcule),

@@ -68,7 +68,9 @@ const CLE_MORCEAU_OUVERT = "jp2MorceauOuvert";
 const CLE_PMC_SUIVI = "jp2PmcSuivi";
 const CLE_PLATEFORME = "jp2PlateformeAlbum";
 const CLE_PSEUDO = "jp2Pseudo";
-const CLE_RECORD = "jp2Record";
+// Clé changée au concours de Noël (20 déc. 2026, classement reparti de zéro) :
+// l'ancien record du téléphone ne s'affiche plus en « Meilleur score ».
+const CLE_RECORD = "jp2RecordNoel";
 const CLE_PARTIES = "jp2Parties";
 const CLE_LIGUE = "jp2Ligue";
 const CLE_INSTA = "jp2Insta", CLE_VILLE = "jp2Ville", CLE_SKIN = "jp2Skin", CLE_SOURCE = "jp2Source", CLE_SPRINT = "jp2Sprint";

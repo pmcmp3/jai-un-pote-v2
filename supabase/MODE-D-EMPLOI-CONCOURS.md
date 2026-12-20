@@ -1,5 +1,9 @@
 # Mettre le concours en route — étape par étape
 
+> ⚠️ **Concours de Noël (20 décembre 2026)** : remis à zéro par `supabase/REMISE-A-ZERO-NOEL.sql`,
+> clôture le **dimanche 3 janvier 2027 à 18 h**, résultat sur Instagram à 18 h. Les dates
+> « 31 décembre » plus bas sont l'historique du premier lancement.
+
 > ⚠️ **Règle changée le 8 novembre 2026.** Score au général = ton record + 10 % du record de chaque
 > pote de ta ligue. À la clôture, le premier du général gagne (tirage abandonné le
 > 13 novembre 2026). Colle
