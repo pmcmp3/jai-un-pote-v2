@@ -1531,3 +1531,10 @@ le plus important ».
   qui y arrivent : 11 → 3 % (rate 10 %), 22 → 16 % (15 %), 41 → 16 % (20 %).
 - `VERSION_COURSE` gardée à 30 : la changer aurait vidé le classement des ligues en plein concours.
 - `npm run verif` lance ses tests par quatre, `perf` seul.
+
+## 22 décembre 2026 — tableau de bord refait
+
+- « un dashboard de l'app pour que je puisse faire du contenu et voir ce qu'il se passe,
+  directement sur le site ». La page d'avant le lancement est réécrite à la même adresse : chiffres
+  de la période, faits à raconter avec image story, dernières courses, classement, provenances,
+  parcours, tenue en course. Aucun changement dans la base.

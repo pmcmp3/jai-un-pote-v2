@@ -373,9 +373,11 @@ intégré d'Instagram d'abord**, portrait natif.
   le partage de l'image. ⚠️ Une page web ne peut pas poser le sticker lien (schéma
   `instagram-stories://` réservé aux applis natives) : le joueur colle lui-même. Le centre de
   l'image (y ≈ 960, là où Instagram pose un sticker) reste libre.
-- **Tableau de bord** : `public/tableau-de-bord.html` (en ligne à côté du jeu), lit les vues
-  AGRÉGÉES de `supabase/tableau-de-bord.sql` (jamais un pseudo) ; `?exemple` = chiffres
-  inventés, signalés.
+- **Tableau de bord** : `public/tableau-de-bord.html` (en ligne à côté du jeu, `noindex`, sans mot
+  de passe). Lit avec la clé publique la fonction `tb_pote`, `concours_joueurs`,
+  `concours_ligues` et `ligue_scores` (colonnes nommées, jamais `appareil`), n'écrit rien. Faits
+  à raconter calculés en direct, chacun avec son image story 1080×1920 sur `story-fond.webp`.
+  Les provenances s'additionnent en VISITES (un joueur venu par deux liens compterait double).
 - **Ambiance du marché** (`ambiance.js › marche`, couche `foule` + `cagette` + `pieces`, calées à
   −27 / −26 / −28 LUFS par `outils/bruitages.mjs`) : le brouhaha monte à l'approche, est plein
   dans les étals, retombe en sortant ; le vocal du marchand (`marchandVolume` 0,5) vient par-dessus.
