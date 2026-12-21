@@ -4,7 +4,7 @@
 // sur un ÉCHEC.
 //   npm run verif              → tout (≈ 3 min)
 //   npm run verif -- collisions clavier   → seulement ceux-là
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const racine = fileURLToPath(new URL("..", import.meta.url));
@@ -46,29 +46,47 @@ const t0 = Date.now();
 // s'il passe au second essai, il est signalé « instable » (navigateur sans
 // tête parfois lent à démarrer) mais ne bloque pas la mise en ligne.
 const DELAI_MS = 150000;
-function lancer(args, env) {
-  if (args) return spawnSync("node", args, { cwd: racine, env: { ...process.env, ...env }, encoding: "utf8", timeout: DELAI_MS });
+function executer(cmd, args, env = {}) {
+  return new Promise((fin) => {
+    const p = spawn(cmd, args, { cwd: racine, env: { ...process.env, ...env }, timeout: DELAI_MS });
+    let stdout = "", stderr = "", error = null;
+    p.stdout.on("data", (d) => { stdout += d; });
+    p.stderr.on("data", (d) => { stderr += d; });
+    p.on("error", (e) => { error = e; fin({ stdout, stderr, error, status: 1 }); });
+    p.on("close", (status, signal) => fin({ stdout, stderr, error: signal ? new Error(`arrêté (${signal}) après ${DELAI_MS / 1000} s`) : error, status }));
+  });
+}
+async function lancer(args, env) {
+  if (args) return executer("node", args, env);
   // Ce qui part en ligne : le build, servi tel quel, une course lancée.
-  const b = spawnSync("npx", ["vite", "build", "--base=./", "--outDir=dist-pages", "--emptyOutDir", "--logLevel=error"], { cwd: racine, encoding: "utf8", timeout: DELAI_MS });
+  const b = await executer("npx", ["vite", "build", "--base=./", "--outDir=dist-pages", "--emptyOutDir", "--logLevel=error"]);
   if (b.status !== 0) return b;
-  return spawnSync("node", ["outils/capture.mjs", "depart"], { cwd: racine, env: { ...process.env, SERVIR: "dist" }, encoding: "utf8", timeout: DELAI_MS });
+  return executer("node", ["outils/capture.mjs", "depart"], { SERVIR: "dist" });
 }
 function lire(r) {
   const sortie = `${r.stdout || ""}${r.stderr || ""}${r.error ? `\n${r.error.message}` : ""}`;
   const ligne = sortie.split("\n").reverse().find((l) => /^(✅ OK|❌ ÉCHEC)/.test(l)) || "";
   return { sortie, ligne, ok: r.status === 0 && ligne.startsWith("✅") };
 }
-for (const [nom, args, env, quoi] of choisis) {
-  const t = Date.now();
-  process.stdout.write(`▶ ${nom.padEnd(13)} ${quoi} … `);
-  let res = lire(lancer(args, env)), instable = false;
-  if (!res.ok) { const second = lire(lancer(args, env)); if (second.ok) { res = second; instable = true; } }
-  const s = ((Date.now() - t) / 1000).toFixed(0);
-  console.log(`${res.ok ? (instable ? "OK au 2e essai (instable)" : "OK") : "ÉCHEC"} (${s} s)`);
+// Quatre tests à la fois (chacun a son serveur et son navigateur). Ceux de SEULS
+// passent sans voisin : perf mesure un temps de calcul. Un second essai se fait
+// seul lui aussi, une fois les autres finis : la charge n'y est pour rien.
+const PARALLELE = 4, SEULS = new Set(["perf"]);
+async function passer([nom, args, env, quoi], second) {
+  const t = Date.now(), res = lire(await lancer(args, env));
+  if (!res.ok && !second) { console.log(`… ${nom} à relancer seul`); return false; }
+  console.log(`▶ ${nom.padEnd(13)} ${quoi} … ${res.ok ? (second ? "OK au 2e essai (instable)" : "OK") : "ÉCHEC"} (${((Date.now() - t) / 1000).toFixed(0)} s)`);
   if (res.ligne) console.log(`    ${res.ligne.replace(/^(✅ OK|❌ ÉCHEC) — /, "")}`);
   if (!res.ok) console.log(res.sortie.split("\n").slice(-25).map((l) => `    │ ${l}`).join("\n"));
-  bilan.push([nom, res.ok, instable]);
+  bilan.push([nom, res.ok, res.ok && second]);
+  return true;
 }
+const aRelancer = [], file = choisis.filter(([n]) => !SEULS.has(n));
+await Promise.all(Array.from({ length: PARALLELE }, async () => {
+  while (file.length) { const test = file.shift(); if (!(await passer(test, false))) aRelancer.push(test); }
+}));
+for (const test of choisis.filter(([n]) => SEULS.has(n))) if (!(await passer(test, false))) aRelancer.push(test);
+for (const test of aRelancer) await passer(test, true);
 const rates = bilan.filter(([, ok]) => !ok).map(([n]) => n);
 const instables = bilan.filter(([, ok, i]) => ok && i).map(([n]) => n);
 if (instables.length) console.log(`\n⚠️ Instable(s), passé(s) au second essai : ${instables.join(", ")}`);

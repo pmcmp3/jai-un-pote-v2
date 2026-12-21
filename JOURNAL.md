@@ -1520,4 +1520,14 @@ le plus important ».
 - Tests : serveurs attachés à `localhost` et port réel relu. Un autre projet ouvert sur le même port
   passait inaperçu, et le test `tuto` jugeait alors la mauvaise page. Pas 127.0.0.1 : le service
   worker s'y installe et contournerait la base simulée.
-- Pas fait : adoucir 1 min 55 – 2 min 10.
+
+## 21 décembre 2026 — 1 min 55 à 2 min 17 adoucies
+
+- Causes relevées en base entre 2 min 00 et 2 min 15 : 14 chutes sur 28 (cause connue) sur un piéton,
+  7 sur une mouette. Le dernier choc à +2 potes n'y était pour presque rien (vérifié en simulation).
+- Piétons par deux au lieu de trois, plus de mouette au milieu, +0,25 s dans le groupe et +0,9 s
+  avant chaque obstacle. Route identique au rang près avant 108 s.
+- Joueur simulé qui rate plus quand ça s'enchaîne, 200 courses, chutes entre 120 et 130 s parmi ceux
+  qui y arrivent : 11 → 3 % (rate 10 %), 22 → 16 % (15 %), 41 → 16 % (20 %).
+- `VERSION_COURSE` gardée à 30 : la changer aurait vidé le classement des ligues en plein concours.
+- `npm run verif` lance ses tests par quatre, `perf` seul.

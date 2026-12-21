@@ -47,7 +47,9 @@ intégré d'Instagram d'abord**, portrait natif.
   Rien d'autre n'y est touché, jamais de push forcé. Même origine que le premier jeu : `?zero` n'efface
   que les clés `jp2…`.
 - Toute modification du générateur ou des règles de route : **`VERSION_COURSE += 1`**
-  (`regles.js`).
+  (`regles.js`). ⚠️ Cela vide le classement de TOUTES les ligues (filtré sur la graine). Pendant un
+  concours, une retouche qui ne fait que faciliter une fenêtre peut garder la version : décision à
+  dire à Paul (c'est le cas du passage adouci).
 - **`npm run verif` doit être vert** avant toute mise en ligne (voir « Le filet »).
 
 ## Le jeu aujourd'hui
@@ -76,6 +78,10 @@ intégré d'Instagram d'abord**, portrait natif.
   bonhommes), **bouchon** de voitures garées, **plage** sur les 30 dernières secondes (coucher
   de soleil, baigneurs, buggys). Véhicules en face (voiture, car, tracteur, chasse-neige, buggy),
   piétons en groupes grandissants.
+- **Passage adouci** (115 → 137 s de course, `DOUX_*` et `passageDoux`, rows.js) : piétons par
+  deux au plus, aucune mouette dans leurs groupes, plus de temps entre les obstacles. C'était là
+  que la plupart des joueurs tombaient (vitesse et groupes grandissaient ensemble). La fin reste
+  le moment le plus dur.
 - **Mouettes** (dès ~70 s, les 100 dernières secondes) : elles VOLENT vers le joueur (type « contresens », panneau
   attention) au-dessus de la tête, à DEUX hauteurs (`envolMouette` : bas à 2,4 ou 2,9) (famille « sol » : on passe DESSOUS en roulant, le
   moindre saut s'y cogne), pièces au sol de part et d'autre. Projecteur à la première

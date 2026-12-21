@@ -476,6 +476,13 @@ function ecartAvantMouette(kind, v) {
 }
 // Écart DANS un groupe : la physique du saut, plus une rangée de grâce.
 const PIETONS_GRACE = 1;
+// LE PASSAGE ADOUCI (secondes de course) : la vitesse grimpe et les groupes
+// grossissent en même temps ; c'est là que les joueurs tombaient en masse, une
+// fois sur deux sur un piéton, une fois sur quatre sur une mouette. Les groupes
+// y restent à deux, sans mouette au milieu, avec un temps de plus entre les deux
+// (DOUX_GRACE_S) et avant chaque nouvel obstacle (DOUX_ESPACE_S).
+const DOUX_DE_S = 115, DOUX_A_S = 137, DOUX_PIETONS = 2, DOUX_GRACE_S = 0.25, DOUX_ESPACE_S = 0.9;
+function passageDoux(r) { return r >= rangAuTemps(DOUX_DE_S) && r < rangAuTemps(DOUX_A_S); }
 // La course devient difficile dès ~40 s : 12 obstacles de départ, 12
 // intermédiaires, 36 de fin, puis la finale.
 function paquetPour(d) { return PAQUETS[d < 1 ? 0 : d < 2 ? 1 : d < 4 ? 2 : 3]; }
@@ -598,7 +605,7 @@ export class Route {
       // traverse la ligne d'arrivée. (Sur la plage — les 30
       // dernières secondes —, la vache devient un baigneur : auDecor.)
       if (KINDS[kind].contresens && this.chaine.r > rangAuTemps(dureeCourse() - 8)) kind = "vache";
-      const groupe = kind === "pieton" ? taillePietons(Math.floor(i / 12)) : 1;
+      let groupe = kind === "pieton" ? taillePietons(Math.floor(i / 12)) : 1;
       if (!this.evts) this.evts = { convoi: 0, convoiFait: false, nBouchons: 0 };
       if (!this.evts.convoiFait && this.chaine.r >= rangAuTemps(T_CONVOI)) { this.evts.convoiFait = true; this.evts.convoi = CONVOI_N; }
       if (this.evts.convoi > 0) { kind = "bus"; this.evts.convoi -= 1; }
@@ -607,7 +614,7 @@ export class Route {
       if (bouchon) kind = "voiture";
       const t = Math.min(1, Math.max(0, this.chaine.r / RAMP_ROWS));
       const mou = Math.round(MOU_DEBUT + (MOU_FIN - MOU_DEBUT) * t);
-      const jeu = Math.floor(this.hash(i * 37 + 11) * (mou + 1));
+      const jeu = Math.floor(this.hash(i * 37 + 11) * (mou + 1)) + (passageDoux(this.chaine.r) ? Math.ceil(DOUX_ESPACE_S * vitesseAuRang(this.chaine.r)) : 0);
       const placer = (k, plancher) => {
         const base = this.chaine.kind ? ecartMin(this.chaine.kind, k, Math.min(vMaxRangees(), vitesseAuRang(this.chaine.r + 20) * 1.08)) : 6;
         let r = Math.max(plancher, this.chaine.r + base + jeu + (this.chaine.kind ? ESPACE_EN_PLUS : 0));
@@ -661,12 +668,14 @@ export class Route {
       // une rangée de grâce), tant que la route le permet (réserves, halles,
       // pentes : le groupe s'arrête là).
       let dernier = r;
+      const doux = passageDoux(r);
+      if (doux) groupe = Math.min(groupe, DOUX_PIETONS);
       for (let g = 1; g < groupe; g++) {
         const vit = Math.min(vMaxRangees(), vitesseAuRang(dernier + 20) * 1.08);
-        let rg = dernier + ecartMin(kind, kind, vit) + PIETONS_GRACE;
+        let rg = dernier + ecartMin(kind, kind, vit) + PIETONS_GRACE + (doux ? Math.ceil(DOUX_GRACE_S * vit) : 0);
         // Une mouette entre deux piétons du groupe : saute, reste en bas, saute.
         let m = null;
-        if (dernier >= rangAuTemps(dureeCourse() - MOUETTES_DERNIERES_S) && dernier < finR - 20 && this.hash(i * 61 + g * 13) < MOUETTES_PART) {
+        if (!doux && dernier >= rangAuTemps(dureeCourse() - MOUETTES_DERNIERES_S) && dernier < finR - 20 && this.hash(i * 61 + g * 13) < MOUETTES_PART) {
           m = dernier + ecartAvantMouette(kind, vit) + graceMouette(dernier);
           rg = m + graceMouette(m) + ecartMin("mouette", kind, vit);
           if (!rangeeLibre(m, "mouette")) m = null;
