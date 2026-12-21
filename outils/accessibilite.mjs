@@ -11,9 +11,9 @@ import { verdict } from "./verdict.mjs";
 const detail = process.argv.includes("--detail");
 const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const racine = fileURLToPath(new URL("..", import.meta.url));
-const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5183, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
+const serveur = await createServer({ root: racine, logLevel: "error", server: { host: "localhost", port: 5183, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
 await serveur.listen();
-const port = serveur.config.server.port;
+const port = serveur.httpServer.address().port;
 // Au rechargement, le dernier « cachee » échappe à la simulation : la vraie base est coupée.
 const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP *.supabase.co ~NOTFOUND"] });
 const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -54,9 +54,8 @@ async function passer(nom) {
   if (detail) for (const v of r) console.log(`   ${v.id} — ${v.aide}\n     ${v.cibles.join("\n     ")}`);
 }
 
-// Premier passage : le pseudo seul, et « Jouer ».
-await page.fill("#pseudo-input", "pmc");
-await passer("inscription");
+// Premier passage : « Jouer », sans aucun champ.
+await passer("premier départ");
 // Pseudo enregistré, sans Insta : l'écran de fin montrera la demande d'Insta.
 await page.evaluate(() => localStorage.setItem("jp2Pseudo", "pmc"));
 await page.reload();

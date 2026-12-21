@@ -622,7 +622,7 @@ function requestGameStart(opts = {}) {
   semerCourse();
   preparerJoueur();
   net.evenement("course_debut", { pseudo: screens.getPseudo() || null, source: screens.getSource(), ligue: screens.getLigue() ? screens.getLigue().code : null, details: { partie: screens.getParties(), sprint: !!opts.sprint, rejouer: false } });
-  if (screens.getParties() === 0) net.evenement("premiere_course", { pseudo: screens.getPseudo(), source: screens.getSource(), ligue: screens.getLigue() ? screens.getLigue().code : null });
+  if (screens.getParties() === 0) net.evenement("premiere_course", { pseudo: screens.getPseudo() || null, source: screens.getSource(), ligue: screens.getLigue() ? screens.getLigue().code : null });
   conseilReset();
   screens.compterPartie();
   game.invitePrevue = !game.sprint && screens.doitProposerInvite();
@@ -732,7 +732,7 @@ function terminer() {
   if (record) screens.setRecord(game.metres);
   screens.showEndScreen({ metres: game.metres, potesMax: friends.maxReached(), record, fin: true, sprint: game.sprint, scoreMax: game.scoreMax });
   screens.finLigue(game.metres, friends.maxReached(), game.sprint ? "sprint" : "course", bilanCourse());
-  net.evenement("course_finie", { pseudo: screens.getPseudo(), source: screens.getSource(), ligue: screens.getLigue() ? screens.getLigue().code : null, details: { partie: screens.getParties(), score: Math.floor(game.metres), potes: friends.maxReached(), potesFin: friends.count(), temps: Math.round(Math.max(0, clock.now())) } });
+  net.evenement("course_finie", { pseudo: screens.getPseudo() || null, source: screens.getSource(), ligue: screens.getLigue() ? screens.getLigue().code : null, details: { partie: screens.getParties(), score: Math.floor(game.metres), potes: friends.maxReached(), potesFin: friends.count(), temps: Math.round(Math.max(0, clock.now())) } });
 }
 
 function endGame(reason) {

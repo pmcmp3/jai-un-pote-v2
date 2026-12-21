@@ -10,9 +10,9 @@ import { fileURLToPath } from "node:url";
 import { verdict } from "./verdict.mjs";
 
 const racine = fileURLToPath(new URL("..", import.meta.url));
-const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5198, strictPort: false, hmr: false } });
+const serveur = await createServer({ root: racine, logLevel: "error", server: { host: "localhost", port: 5198, strictPort: false, hmr: false } });
 await serveur.listen();
-const port = serveur.config.server.port;
+const port = serveur.httpServer.address().port;
 const navigateur = await chromium.launch({ channel: "chrome", headless: true });
 const contexte = await navigateur.newContext({
   viewport: { width: 384, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2.8,

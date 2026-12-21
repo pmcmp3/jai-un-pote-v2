@@ -11,9 +11,9 @@ import { verdict } from "./verdict.mjs";
 const racine = fileURLToPath(new URL("..", import.meta.url));
 const sorties = fileURLToPath(new URL("./sorties/", import.meta.url));
 mkdirSync(sorties, { recursive: true });
-const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5199, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
+const serveur = await createServer({ root: racine, logLevel: "error", server: { host: "localhost", port: 5199, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
 await serveur.listen();
-const port = serveur.config.server.port;
+const port = serveur.httpServer.address().port;
 // Au rechargement, le dernier « cachee » échappe à la simulation : la vraie base est coupée.
 const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--host-resolver-rules=MAP *.supabase.co ~NOTFOUND"] });
 

@@ -17,9 +17,9 @@ import { verdict } from "./verdict.mjs";
 const racine = fileURLToPath(new URL("..", import.meta.url));
 const sorties = fileURLToPath(new URL("./sorties/", import.meta.url));
 mkdirSync(sorties, { recursive: true });
-const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5192, strictPort: false, hmr: false } });
+const serveur = await createServer({ root: racine, logLevel: "error", server: { host: "localhost", port: 5192, strictPort: false, hmr: false } });
 await serveur.listen();
-const port = serveur.config.server.port;
+const port = serveur.httpServer.address().port;
 const navigateur = await chromium.launch({ channel: "chrome", headless: true });
 
 // Mesuré sur la capture iPhone dans Instagram : page 714 px, zone visible 352 px.
@@ -35,7 +35,8 @@ const CAS = [
 ];
 let ok = 0;
 for (const cas of CAS) {
-  const contexte = await navigateur.newContext({ viewport: { width: 375, height: cas.page }, screen: { width: 375, height: cas.ecran }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const contexte = await navigateur.newContext({ viewport: { width: 375, height: cas.page }, screen: { width: 375, height: cas.ecran }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+    ...(cas.modele === "android" ? { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" } : {}) });
   const page = await contexte.newPage();
   const erreurs = [];
   page.on("pageerror", (e) => erreurs.push(e.message));
@@ -51,8 +52,14 @@ for (const cas of CAS) {
       window.__clavier = (hh, oo = 0) => { h = hh; off = oo; faux.dispatchEvent(new Event("resize")); };
     });
   }
+  // La carte n'a de champs que par « Mon profil » : le joueur neuf n'en voit aucun.
   await page.goto(`http://localhost:${port}/?premiere`);
+  await page.waitForTimeout(700);
+  await page.evaluate(() => localStorage.setItem("jp2Pseudo", "paul"));
+  await page.reload();
   await page.waitForTimeout(3600);
+  await page.evaluate(() => document.getElementById("step3-profil").click());
+  await page.waitForTimeout(500);
   const mesure = () => page.evaluate(() => {
     const c = document.querySelector('#onboarding .step[data-step="1"]');
     const s = c.querySelector(".panel-header").getBoundingClientRect(), r = c.getBoundingClientRect();
@@ -72,9 +79,8 @@ for (const cas of CAS) {
   await suivre(600);
   const ouvert = await mesure();
   await page.screenshot({ path: `${sorties}61-clavier-${cas.nom}.png` });
-  // Champ suivant (au premier passage il n'y a que le pseudo : on le
-  // retouche) : rien ne doit bouger.
-  await page.tap((await page.isVisible("#insta-input")) ? "#insta-input" : "#pseudo-input");
+  // Champ suivant : rien ne doit bouger.
+  await page.tap("#insta-input");
   await page.waitForTimeout(400);
   const champ2 = await mesure();
   // Fermeture du clavier.

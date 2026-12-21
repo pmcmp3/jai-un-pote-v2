@@ -20,7 +20,7 @@ const reference = process.argv.includes("--reference");
 // Départ, marché, montagne, nuit, gare, bowling, bouchon, plage, arrivée.
 const INSTANTS = [1, 18, 27, 45, 62, 78, 90, 104, 118, 132, 150, 162, 171];
 
-const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5203, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
+const serveur = await createServer({ root: racine, logLevel: "error", server: { host: "localhost", port: 5203, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
 await serveur.listen();
 const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
 const page = await (await navigateur.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage();
@@ -44,7 +44,7 @@ await page.addInitScript(() => {
   window.__figerAuDepart = () => { fige = true; a = 12345; window.requestAnimationFrame = () => 0; };
   window.__refigerHasard = () => { a = 12345; };
 });
-await page.goto(`http://localhost:${serveur.config.server.port}/?debug&demo`);
+await page.goto(`http://localhost:${serveur.httpServer.address().port}/?debug&demo`);
 await page.waitForFunction(() => window.__pote && !document.getElementById("play-button").disabled, null, { timeout: 20000 });
 await page.evaluate(() => window.__pote.videoAuDepart(window.__figerAuDepart));
 await page.click("#play-button");

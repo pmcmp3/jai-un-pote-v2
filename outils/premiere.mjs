@@ -10,9 +10,9 @@ import { verdict } from "./verdict.mjs";
 const racine = fileURLToPath(new URL("..", import.meta.url));
 const sorties = fileURLToPath(new URL("./sorties/", import.meta.url));
 mkdirSync(sorties, { recursive: true });
-const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5197, strictPort: false } });
+const serveur = await createServer({ root: racine, logLevel: "error", server: { host: "localhost", port: 5197, strictPort: false } });
 await serveur.listen();
-const port = serveur.config.server.port;
+const port = serveur.httpServer.address().port;
 const petit = process.env.ECRAN === "petit";
 const navigateur = await chromium.launch({ channel: "chrome", headless: true });
 // Navigateur intégré d'Instagram (5 octobre 2026 : le partage y était muet).
@@ -37,6 +37,17 @@ await attendre(700);
 await photo("49-premiere-chargement");
 await attendre(2600);
 console.log("url après chargement :", page.url(), "| pseudo :", await page.inputValue("#pseudo-input"));
+// Premier passage : aucun champ, et « Jouer » lance la course
+// (outils/depart-rapide.mjs suit ce chemin jusqu'au bout).
+await page.waitForFunction(() => !document.getElementById("step1-next").disabled, null, { timeout: 20000 });
+const rapide = await page.evaluate(() => ({ champs: document.getElementById("pseudo-input").getClientRects().length + document.getElementById("insta-input").getClientRects().length, bouton: document.getElementById("step1-next").textContent.trim() }));
+console.log("premier passage :", JSON.stringify(rapide));
+await photo("50-premiere-jouer");
+if (rapide.champs || rapide.bouton !== "Jouer") throw new Error("premier passage : on attend « Jouer » sans aucun champ");
+// La suite est celle d'un joueur qui a déjà roulé une fois : son profil…
+await page.evaluate(() => localStorage.setItem("jp2Pseudo", "paul"));
+await page.reload(); await attendre(3400);
+await page.evaluate(() => document.getElementById("step3-profil").click()); await attendre(400);
 await photo("50-premiere-pseudo");
 // Clavier : pas d'animation au focus, l'overlay épouse la zone visible
 // (simulée ici en réduisant la fenêtre à ce qui reste au-dessus d'un clavier
@@ -56,13 +67,7 @@ await page.setViewportSize({ width: 375, height: hauteur }); await attendre(700)
 await photo("50d-premiere-clavier-ferme");
 console.log("clavier fermé :", JSON.stringify(await mesureChamp("#pseudo-input")), "centre", await page.evaluate(() => getComputedStyle(document.getElementById("overlay")).getPropertyValue("--centre")));
 await page.fill("#pseudo-input", "paul");
-// Premier passage : le pseudo seul, et son bouton lance la course
-// (outils/depart-rapide.mjs suit ce chemin jusqu'au bout).
-const rapide = await page.evaluate(() => ({ insta: document.getElementById("insta-input").getClientRects().length, bouton: document.getElementById("step1-next").textContent.trim(), actif: !document.getElementById("step1-next").disabled }));
-console.log("premier passage :", JSON.stringify(rapide));
-if (rapide.insta || rapide.bouton !== "Jouer" || !rapide.actif) throw new Error("premier passage : on attend le pseudo seul et « Jouer »");
-// La suite (cycliste puis ligue) est celle d'un joueur qui a déjà roulé une fois.
-await page.evaluate(() => localStorage.setItem("jp2Pseudo", "paul"));
+// … puis le cycliste et la ligue.
 await page.reload(); await attendre(3400);
 await photo("51a-premiere-cycliste");
 console.log("bouton cycliste :", await page.textContent("#play-button"));

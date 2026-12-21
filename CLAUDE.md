@@ -216,12 +216,13 @@ intégré d'Instagram d'abord**, portrait natif.
   tranche ce qui sonne faux.
 
 ### Menus, ligues, conversion (`screens.js`, `net.js`)
-- **Départ rapide** : au tout premier passage (aucun pseudo enregistré, hors bêta), l'étape 1
-  ne montre QUE le pseudo et son bouton « Jouer » lance la course (explication comprise) — ni
-  Insta, ni village, ni cycliste, ni ligue avant d'avoir joué (classe `#onboarding.rapide`,
-  champs `.rapide-off`). Motif : 56 % des visiteurs quittaient le menu avant leur première course.
-  L'**Insta** (c'est par là qu'on prévient la ligue gagnante) est demandé sur l'**écran de fin**
-  (`#end-insta`) tant qu'il manque ; il n'est plus exigé nulle part. Ensuite : mon cycliste
+- **Départ rapide** : au tout premier passage (ni pseudo ni partie jouée, hors bêta), l'étape 1
+  ne montre QUE le bouton « Jouer », qui lance la course (explication comprise) — aucun champ, ni
+  cycliste, ni ligue avant d'avoir joué (classe `#onboarding.rapide`, champs `.rapide-off`).
+  Le **pseudo** est demandé sur l'**écran de fin** (`#end-pseudo`), facultatif : REJOUER marche sans.
+  Tant qu'il manque, rien n'est inscrit ni envoyé (la base exige un pseudo) : le MEILLEUR score
+  attend dans `jp2ScoreAttente` et part une fois, quand le pseudo est donné ; un invité court sur la
+  route de sa ligue et n'y entre qu'à ce moment-là. L'**Insta** vient ensuite, à la même place (c'est par là qu'on prévient la ligue gagnante ; `#end-insta`), tant qu'il manque ; il n'est plus exigé nulle part. **Sans ligue**, le bouton d'invitation de l'écran de fin dit « Créer ma ligue » et ouvre `#end-creer` à sa place (pseudo exigé ; un nom déjà pris propose de rejoindre), puis redevient « Inviter des potes » avec le lien de la ligue : c'est le seul chemin vers la ligue pour qui enchaîne les courses, l'écran de fin n'ayant pas de bouton Menu. À la visite suivante (dès une partie jouée, même sans pseudo laissé : l'étape 1 le demande ; un invité garde le départ rapide, sa ligue l'attend) : mon cycliste
   (homme/femme, VTT / Grand Bi / vélo enfant, maillot, chapeau — casquette, bob ou paille) est
   l'accueil, « Continuer » mène une fois à ma ligue (créer avec un nom = **ton village ou ta
   ville**, prérempli par le village du profil et qui le remplit s'il manque ; rejoindre, ou jouer
@@ -349,8 +350,8 @@ intégré d'Instagram d'abord**, portrait natif.
   fin_vue, partage_ouvert, invitation_envoyee (avec `depuis`), invitation_ouverte,
   invitation_acceptee, cachee/revenue (avec `ou` : chargement, menu-…, explication, course,
   pause, mort, fin ; `via` : cachee ou pagehide, une seule ligne par sortie), retour_beta,
-  depart_rapide, insta_demandee/insta_donnee (écran de fin), `champ` (`champ` : pseudo, insta,
-  ville, email, insta_fin ; `action` : touche ou rempli ; une fois par visite, jamais la valeur),
+  depart_rapide, pseudo_demande/pseudo_donne et insta_demandee/insta_donnee, ligue_fin_ouverte/ligue_fin_faite (écran de fin), `champ` (`champ` : pseudo, insta,
+  ville, email, pseudo_fin, insta_fin ; `action` : touche ou rempli ; une fois par visite, jamais la valeur),
   `mort.cause` (ce qui a tué : tracteur, poule, boue…), et `clic` (6 décembre 2026 : chaque bouton touché, `bouton` + `ou` +
   `temps`, sans pseudo ni ligue ; un bouton sans `id` prend `data-bouton`). Vues `tb_clics`,
   `tb_clics_heures`, `tb_parties`, `tb_sejours` (`supabase/SUIVI-CLICS-A-COLLER.sql`), lues par
@@ -424,7 +425,7 @@ chaque choc payé vibre.
 - Pages : le jeu (`index.html`), le règlement (`reglement.html`), le tableau de bord
   (`tableau-de-bord.html`), le banc d'essai story (`story-test.html`).
 - URL : `?9` (retire le service worker PUIS vide les caches — dans cet ordre, voir `index.html`), `?premiere` (première visite), `?demo` (ligue de
-  démo pleine), `?neuf` (paliers de conversion à zéro), `?zero` (tout effacer), `?jetpack`,
+  démo pleine), `?neuf` (paliers de conversion à zéro), `?zero` (tout effacer, sauf avec `src=ig-dm` : des liens envoyés en message privé le portent), `?jetpack`,
   `?ligue=CODE`, `?debug`.
 - Avec `?debug` : I invincible, G mourir, F terminer, P/O pote ±1, L lait, N nuit, S saison,
   D affichage de debug.
@@ -495,7 +496,7 @@ chaque choc payé vibre.
   aucune récompense dans un obstacle ou un véhicule (`conflits`), chaque obstacle percuté
   coûte et vibre (`collisions`), petite bête écrasée par le dessus sans coût (`ecraser`), un tap = un saut sur Android, tutos sur route
   dégagée, menu stable sur Android, clavier sur 6 téléphones, première visite façon Instagram,
-  joueur neuf qui roule avec un pseudo et donne son Insta à la fin (`depart-rapide`),
+  joueur neuf qui roule sans rien écrire, puis donne son pseudo et son Insta à la fin (`depart-rapide`), la ligue créée depuis l'écran de fin (`ligue-fin`),
   curseurs de son, course entière sans erreur avec les sons dans leur décor, < 8,3 ms par image
   à CPU ×4 (`perf` ; une machine très chargée peut le faire monter), page servie sans réseau quel
   que soit le lien et `?9` qui recharge proprement (`hors-ligne`), build qui tourne.

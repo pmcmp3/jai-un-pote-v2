@@ -10,9 +10,9 @@ import { chromium } from "playwright-core";
 import { fileURLToPath } from "node:url";
 const [debutArg = "40", finArg = "170"] = process.argv.slice(2);
 const racine = fileURLToPath(new URL("..", import.meta.url));
-const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5190, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
+const serveur = await createServer({ root: racine, logLevel: "error", server: { host: "localhost", port: 5190, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
 await serveur.listen();
-const port = serveur.config.server.port;
+const port = serveur.httpServer.address().port;
 const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
 const page = await (await navigateur.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true })).newPage();
 await page.addInitScript(() => {

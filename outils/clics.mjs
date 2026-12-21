@@ -12,7 +12,7 @@ const racine = fileURLToPath(new URL("..", import.meta.url));
 let ko = 0;
 const ok = (c, quoi, detail = "") => { console.log(`  ${c ? "ok  " : "KO  "} ${quoi}${detail ? " — " + detail : ""}`); if (!c) ko++; };
 
-const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5186, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
+const serveur = await createServer({ root: racine, logLevel: "error", server: { host: "localhost", port: 5186, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
 await serveur.listen();
 // Au rechargement, le dernier « cachee » échappe à la simulation : la vraie base est coupée.
 const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP *.supabase.co ~NOTFOUND"] });
@@ -22,7 +22,7 @@ page.on("pageerror", (e) => erreurs.push(e.message));
 await page.addInitScript(() => {
   localStorage.setItem("jp2Pseudo", "pseudosecret"); localStorage.setItem("jp2Insta", "instasecret"); localStorage.setItem("jp2LigueVue", "1");
 });
-await page.goto(`http://localhost:${serveur.config.server.port}/?debug`);
+await page.goto(`http://localhost:${serveur.httpServer.address().port}/?debug`);
 await page.waitForFunction(() => !document.getElementById("play-button").disabled, null, { timeout: 20000 });
 const toucher = (sel) => page.evaluate((s) => document.querySelector(s).click(), sel);
 for (const s of ["#step3-profil", "#step3-ligue", "#step2-back", '#skin-options [data-cle="velo"] button', '#classement-onglets [data-vue="ligues"]', "#play-button"]) await toucher(s);

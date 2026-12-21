@@ -24,9 +24,9 @@ const demandes = process.argv.slice(2);
 const surBuild = process.env.SERVIR === "dist";
 const serveur = surBuild
   ? await preview({ root: racine, logLevel: "error", build: { outDir: "dist-pages" }, preview: { port: 5198, strictPort: false } })
-  : await createServer({ root: racine, logLevel: "error", server: { port: 5199, strictPort: false } });
+  : await createServer({ root: racine, logLevel: "error", server: { host: "localhost", port: 5199, strictPort: false } });
 if (!surBuild) await serveur.listen();
-const port = surBuild ? new URL(serveur.resolvedUrls.local[0]).port : serveur.config.server.port;
+const port = surBuild ? new URL(serveur.resolvedUrls.local[0]).port : serveur.httpServer.address().port;
 const url = `http://localhost:${port}/?debug${process.env.DEMO ? "&demo" : ""}`;
 const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
 // ECRAN=petit : iPhone SE / 8 (375×667), le pire cas pour le menu.

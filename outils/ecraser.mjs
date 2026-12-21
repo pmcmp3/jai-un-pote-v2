@@ -8,7 +8,7 @@ import { chromium } from "playwright-core";
 import { fileURLToPath } from "node:url";
 import { verdict } from "./verdict.mjs";
 const racine = fileURLToPath(new URL("..", import.meta.url));
-const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5209, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
+const serveur = await createServer({ root: racine, logLevel: "error", server: { host: "localhost", port: 5209, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
 await serveur.listen();
 const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
 const page = await (await navigateur.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true })).newPage();
@@ -19,7 +19,7 @@ await page.addInitScript(() => {
   localStorage.setItem("jp2-conseils-vus", '{"lait":1,"alerte":1,"mouette":1}'); localStorage.setItem("jp2Parties", "5");
   localStorage.setItem("jp2MorceauOuvert", "1"); localStorage.setItem("jp2PmcSuivi", "1");
 });
-await page.goto(`http://localhost:${serveur.config.server.port}/?debug`);
+await page.goto(`http://localhost:${serveur.httpServer.address().port}/?debug`);
 await page.waitForFunction(() => !document.getElementById("play-button").disabled, null, { timeout: 20000 });
 await page.click("#play-button");
 await page.waitForFunction(() => window.__pote && window.__pote.estDemarre(), null, { timeout: 30000 });

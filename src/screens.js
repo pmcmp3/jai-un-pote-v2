@@ -92,8 +92,11 @@ function viderCeJeu() {
   for (const k of Object.keys(localStorage)) if (k.startsWith("jp2")) localStorage.removeItem(k);
 }
 try {
-  if (new URLSearchParams(location.search).has("zero")) {
-    viderCeJeu();
+  const params = new URLSearchParams(location.search);
+  if (params.has("zero")) {
+    // Des liens `?zero&src=ig-dm` circulent en message privé : rouverts, ils ne
+    // doivent pas effacer le pseudo et le record de la personne.
+    if (params.get("src") !== "ig-dm") viderCeJeu();
     const url = new URL(location.href); url.searchParams.delete("zero"); history.replaceState(null, "", url.toString());
   }
   // `?premiere` : simule une toute première connexion. Tout effacer comme
@@ -238,16 +241,19 @@ export function setStep(n) {
 // Ensuite, le cycliste est l'accueil avec JOUER, la ligue reste à un tap
 // (« Ma ligue »).
 const CLE_LIGUE_VUE = "jp2LigueVue";
-// DÉPART RAPIDE : au tout premier passage (aucun pseudo enregistré), l'étape 1
-// ne demande que le pseudo et son bouton lance la course — ni Insta, ni
-// cycliste, ni ligue avant d'avoir joué. L'Insta est demandé sur l'écran de
-// fin (#end-insta) ; le cycliste et la ligue viennent par « Menu ».
+// DÉPART RAPIDE : au tout premier passage (ni pseudo ni partie jouée), l'étape 1
+// ne demande rien : son bouton lance la course. Le pseudo est demandé sur
+// l'écran de fin (#end-pseudo), pour entrer au classement, puis l'Insta
+// (#end-insta) ; la ligue se crée au même endroit
+// (#end-creer). À la visite suivante, même sans pseudo laissé : pseudo, cycliste,
+// puis ligue. Un invité garde le départ rapide : sa ligue l'attend déjà.
 let rapide = false;
 function poserRapide(on) {
   rapide = on;
   onboarding.classList.toggle("rapide", on);
   const b = $("step1-next");
   if (b) b.textContent = on ? "Jouer" : "Continuer";
+  $("step1-titre").textContent = on ? "Prêt ?" : "Qui es-tu ?";
 }
 function premierPassage() { return ligueDispo() && !ligue && !lsGet(CLE_LIGUE_VUE); }
 function majBoutonJouer() {
@@ -260,6 +266,7 @@ function majBoutonJouer() {
 }
 export function stepCourante() { return Number(onboarding.dataset.step) || 1; }
 function enregistrerProfil() {
+  if (!getPseudo()) return; // départ rapide : le profil naît sur l'écran de fin
   const nouveau = !lsGet(CLE_PSEUDO);
   lsSet(CLE_PSEUDO, getPseudo()); lsSet(CLE_INSTA, getInsta()); lsSet(CLE_VILLE, getVille());
   lsSet(CLE_EMAIL, getEmail()); lsSet(CLE_NEWSLETTER, getNewsletter() ? "1" : "");
@@ -344,9 +351,10 @@ function zoneSaisie() {
   // d'un iPhone : 362 px mesurés sur un écran de 812 dans Instagram, ~304
   // sur un SE, ~390 sur un Pro Max), arrondie vers le haut : la carte
   // s'arrête au pire un rien trop haut et se pose, sans passer sous le clavier.
+  // Android n'a pas cette barre (44 px) : la compter ferait redescendre la carte.
   const memo = Number(lsGet(CLE_CLAVIER));
   const ecran = (window.screen && window.screen.height) || hauteurRef;
-  const cache = memo > 0.25 && memo < 0.7 ? memo * hauteurRef : Math.min(hauteurRef * 0.6, Math.max(hauteurRef * 0.38, 0.32 * ecran + 102));
+  const cache = memo > 0.25 && memo < 0.7 ? memo * hauteurRef : Math.min(hauteurRef * 0.6, Math.max(hauteurRef * 0.38, 0.32 * ecran + (/Android/i.test(navigator.userAgent) ? 58 : 102)));
   return { V: hauteurRef - cache, off: 0 };
 }
 // Où poser le haut de la carte dans la zone [off, off + V] : elle ne bouge
@@ -825,6 +833,7 @@ function majStatut() {
 export const BOTS_LIGUE = 3;
 let pelotonAffiche = new Set();
 function afficherLigue() {
+  majLigueFin();
   if (!ligueDispo()) { ligueBloc.classList.add("hidden"); return; }
   ligueBloc.classList.remove("hidden");
   ligueSans.classList.toggle("hidden", !!ligue);
@@ -881,6 +890,7 @@ function appliquerNomsLigue() {
   const moi = getPseudo();
   friends.setNomsLigue(ligue && !ligue.enAttente ? ligue.membres.filter((m) => m.nom !== moi) : null);
 }
+let erreurLigue = null; // la dernière erreur de la base, pour l'écran de fin
 async function rejoindre(code, creer = false) {
   const pseudo = getPseudo();
   if (!pseudo) { ligueMessage("Écris ton pseudo d'abord."); pseudoInput.focus(); return false; }
@@ -899,6 +909,7 @@ async function rejoindre(code, creer = false) {
   const dejaDedans = !!(ligue && ligue.code === code && !ligue.enAttente);
   const nomEl = $("ligue-nom");
   const r = creer ? await net.creerLigue(code, pseudo, getSkin(), nomEl ? nomEl.value : "") : await net.rejoindreLigue(code, pseudo, getSkin(), dejaDedans);
+  erreurLigue = r.erreur || null;
   if (r.erreur) {
     ligueMessage(r.erreur === "pris" ? `Le nom « ${(nomEl && nomEl.value.trim()) || code.toLowerCase()} » est déjà pris. Change-le ou ajoute un chiffre.` : r.erreur === "complete" ? `Cette ligue est complète (${net.LIGUE_MAX} max).` : r.erreur === "inexistante" ? "Cette ligue n'existe pas." : r.erreur === "vague" ? `${window.CONFIG.liguesParVague || 5} ligues sont déjà en course cette semaine. La tienne démarre lundi : réessaie à ce moment-là.` : "Pas de réseau, réessaie.");
     if (ligue && ligue.enAttente) { ligue = null; memoriserLigue(); afficherLigue(); }
@@ -1286,7 +1297,7 @@ function fermerPartage() {
   partageSheet.setAttribute("aria-hidden", "true");
 }
 function partageFait(via) {
-  net.evenement("invitation_envoyee", { pseudo: getPseudo(), ligue: ligue ? ligue.code : null, source: getSource(), details: { via, message: messageChoisi, integre: NAVIGATEUR_INTEGRE, depuis: ou() } });
+  net.evenement("invitation_envoyee", { pseudo: getPseudo() || null, ligue: ligue ? ligue.code : null, source: getSource(), details: { via, message: messageChoisi, integre: NAVIGATEUR_INTEGRE, depuis: ou() } });
   // Démo : les potes fictifs n'arrivent qu'une fois le lien vraiment parti.
   if (demo) simulerArrivees();
 }
@@ -1332,7 +1343,7 @@ async function partagerLigue(texte, texteSansLigue = "Viens jouer à « J'ai un 
   const perso = vraie ? texteMessage() : null;
   const msg = vraie ? avecNomLigue(perso || texte) : texteSansLigue;
   construireMessages(vraie);
-  net.evenement("invitation_ouverte", { pseudo: getPseudo(), ligue: code || null, source: getSource(), details: { integre: NAVIGATEUR_INTEGRE } });
+  net.evenement("invitation_ouverte", { pseudo: getPseudo() || null, ligue: code || null, source: getSource(), details: { integre: NAVIGATEUR_INTEGRE } });
   // Le partage natif du téléphone d'abord, partout où il existe — y compris
   // dans Instagram sur iPhone. Le tiroir maison ne sert que s'il manque
   // (navigateur d'Instagram sur Android, par exemple) ou s'il échoue.
@@ -1356,12 +1367,33 @@ function lienInstaPmc() {
 // rejoint depuis apparaissent).
 export async function preparerLigue() {
   if (demo) { appliquerNomsLigue(); await rafraichirBoost(); return; }
+  if (ligue && ligue.enAttente && !getPseudo()) {
+    // Invité sans pseudo : il court déjà avec les potes de la ligue, et la
+    // rejoint en donnant son pseudo sur l'écran de fin.
+    const deja = await net.membres(ligue.code);
+    friends.setNomsLigue(deja && deja.length ? deja : null);
+    return;
+  }
   if (ligue && ligue.enAttente) { await rejoindre(ligue.code); ligueInvitation = null; }
   if (!ligue) { friends.setNomsLigue(null); return; }
   const membres = await net.membres(ligue.code);
   if (membres) { ligue.membres = membres; memoriserLigue(); }
   appliquerNomsLigue(); afficherLigue();
   await rafraichirBoost();
+}
+// Le score d'un joueur sans pseudo attend dans le téléphone (la base exige un
+// pseudo) : le MEILLEUR de ses courses, envoyé une fois quand il en donne un.
+const CLE_SCORE_ATTENTE = "jp2ScoreAttente";
+function lireScoreAttente() { try { return JSON.parse(lsGet(CLE_SCORE_ATTENTE) || "null"); } catch (e) { return null; } }
+function garderScore(course) {
+  const avant = lireScoreAttente();
+  if (!avant || course.metres > avant.metres) lsSet(CLE_SCORE_ATTENTE, JSON.stringify(course));
+}
+async function envoyerScoreAttente() {
+  const c = lireScoreAttente();
+  if (!c) return;
+  try { localStorage.removeItem(CLE_SCORE_ATTENTE); } catch (e) { /* navigation privée */ }
+  await finLigue(c.metres, c.potes, c.mode, c.bilan);
 }
 // Fin de course : envoi du score, puis classement de la ligue sur la carte.
 // `bilan` = { graine, trace, scoreMax } (main.js) : la graine de la route et
@@ -1372,6 +1404,7 @@ export async function finLigue(metres, potes, mode = "course", bilan = {}) {
   if (mode === "sprint") lsSet(CLE_SPRINT, net.jourSprint());
   const code = ligue ? ligue.code : (window.CONFIG.ligueDemo || "PMCMP");
   if (demo && mode !== "sprint") { afficherClassement(ligue.code, classementDemo(metres, bilan.fin)); return; }
+  if (!getPseudo()) { garderScore({ metres, potes, mode, bilan }); return; }
   // Sans ligue : le score part sous le code de la ligue de démo, pour que le joueur
   // figure quand même au classement général (la base ne le compte dans aucune ligue).
   if (!ligue && mode !== "sprint") {
@@ -1515,7 +1548,9 @@ function initLigue() {
     const c = $("end-ligue-copier"); if (c && ok) { c.textContent = "lien copié !"; setTimeout(() => { c.textContent = "copier le lien"; }, 1600); }
   });
   liguePartager.addEventListener("click", () => partagerLigue(`Tu es dans ma ligue « J'ai un pote » (code ${ligue ? ligue.code : ""}) : tu pédales derrière moi, viens battre mon score`));
-  endLiguePartager.addEventListener("click", () => partagerLigue(`J'ai fait ${scoreVal.textContent} pts dans notre ligue « J'ai un pote » (code ${ligue ? ligue.code : ""}), même course pour tout le monde. Viens me battre`, `J'ai fait ${scoreVal.textContent} pts à « J'ai un pote », le jeu de PMC. Viens me battre`));
+  $("end-creer").addEventListener("submit", envoyerCreerFin);
+  $("end-creer-input").addEventListener("input", () => { if (nomARejoindre) { nomARejoindre = null; texteCreerFin("Donne un nom à ta ligue, puis invite tes potes :"); } });
+  endLiguePartager.addEventListener("click", () => sansLigueFin() ? ouvrirCreerFin() : partagerLigue(`J'ai fait ${scoreVal.textContent} pts dans notre ligue « J'ai un pote » (code ${ligue ? ligue.code : ""}), même course pour tout le monde. Viens me battre`, `J'ai fait ${scoreVal.textContent} pts à « J'ai un pote », le jeu de PMC. Viens me battre`));
   ["pointerdown", "touchstart", "touchmove", "mousedown"].forEach((t) => ligueInput.addEventListener(t, (e) => e.stopPropagation()));
   ligueInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); rejoindre(ligueInput.value); } });
 }
@@ -1602,8 +1637,86 @@ export function showEndScreen({ metres, potesMax, record, fin, sprint, scoreMax 
   endBest.classList.add("hidden");
   $("end-eyebrow").textContent = sprint ? "Sprint du dimanche" : "Ta course";
   void potesTxt;
+  majPseudoFin();
   majInstaFin();
+  fermerCreerFin();
   setTimeout(() => { setView("end"); showOverlay(); }, fin ? 1500 : 600);
+}
+// Le pseudo qu'on n'a pas demandé au départ : facultatif, REJOUER reste
+// possible sans. Le donner inscrit le joueur, le fait entrer dans la ligue qui
+// l'a invité, envoie son score et affiche sa place.
+function majPseudoFin() {
+  const manque = !getPseudo();
+  $("end-pseudo").classList.toggle("hidden", !manque);
+  if (!manque) return;
+  $("end-concours").classList.add("hidden");
+  $("end-pseudo-input").value = "";
+  suivi("pseudo_demande");
+}
+async function envoyerPseudoFin(e) {
+  if (e) e.preventDefault();
+  const champ = $("end-pseudo-input");
+  const val = champ.value.trim().replace(/^@+/, "").trim();
+  if (!val) { champ.focus(); return; }
+  if (getPseudo()) return; // double tap sur OK
+  champ.blur();
+  pseudoInput.value = val;
+  enregistrerProfil();
+  suivi("pseudo_donne");
+  $("end-pseudo").classList.add("hidden");
+  annoncer("Pseudo noté, ton score part au classement.");
+  majInstaFin();
+  await preparerLigue();
+  await envoyerScoreAttente();
+}
+// La ligue depuis l'écran de fin : un joueur parti vite et qui enchaîne les
+// courses ne repasse jamais par le menu. Sans ligue, le bouton d'invitation
+// devient « Créer ma ligue » ; il exige un pseudo (la base aussi).
+let nomARejoindre = null; // le nom existe déjà : le même bouton propose d'y entrer
+function sansLigueFin() { return ligueDispo() && !demo && !ligue; }
+function majLigueFin() {
+  const sans = sansLigueFin();
+  endLiguePartager.querySelector(".share-inner > span").textContent = sans ? "Créer ma ligue" : "Inviter des potes";
+  endLiguePartager.querySelector(".share-apps").classList.toggle("hidden", sans);
+}
+function fermerCreerFin() {
+  $("end-creer").classList.add("hidden");
+  endLiguePartager.classList.remove("hidden");
+  majLigueFin();
+}
+function texteCreerFin(t, bouton = "Créer") { $("end-creer-texte").textContent = t; $("end-creer-ok").textContent = bouton; }
+function ouvrirCreerFin() {
+  if (!getPseudo()) { annoncer("Écris ton pseudo d'abord."); $("end-pseudo-input").focus(); return; }
+  nomARejoindre = null;
+  $("end-creer-input").value = "";
+  $("end-creer-row").classList.remove("hidden");
+  texteCreerFin("Donne un nom à ta ligue, puis invite tes potes :");
+  endLiguePartager.classList.add("hidden");
+  $("end-creer").classList.remove("hidden");
+  $("end-creer-input").focus();
+  suivi("ligue_fin_ouverte");
+}
+async function envoyerCreerFin(e) {
+  if (e) e.preventDefault();
+  const champ = $("end-creer-input"), bouton = $("end-creer-ok"), nom = champ.value.trim();
+  if (bouton.disabled) return;
+  if (net.normaliserCode(nom).length < 3) { texteCreerFin("3 lettres minimum :"); champ.focus(); return; }
+  const creer = nomARejoindre !== nom;
+  bouton.disabled = true;
+  if (creer) $("ligue-nom").value = nom;
+  const ok = await rejoindre(nom, creer);
+  bouton.disabled = false;
+  if (!ok) {
+    nomARejoindre = creer && erreurLigue === "pris" ? nom : null;
+    if (nomARejoindre) texteCreerFin(`La ligue « ${nom} » existe déjà. C'est celle de tes potes ? Sinon, change le nom.`, "Rejoindre");
+    else texteCreerFin(ligueMsg.textContent || "Ça n'a pas marché, réessaie.");
+    return;
+  }
+  champ.blur();
+  $("end-creer-row").classList.add("hidden");
+  texteCreerFin(statutLigue && !creer ? statutLigue : creer ? `Ta ligue « ${ligue.nom || nom} » est créée. Invite tes potes !` : `Tu es dans la ligue « ${ligue.nom || nom} ».`);
+  endLiguePartager.classList.remove("hidden");
+  suivi("ligue_fin_faite", { creee: creer });
 }
 // L'Insta qu'on n'a pas demandé au départ : sur l'écran de fin, tant qu'il
 // manque. C'est par là qu'on prévient la ligue gagnante du concours.
@@ -1915,19 +2028,17 @@ export function init(d) {
   // Une ligue = un village : son nom est prérempli avec celui du joueur.
   if ($("ligue-nom") && !$("ligue-nom").value && getVille()) { $("ligue-nom").value = getVille(); majApercuNom(); }
   const step1Next = $("step1-next");
-  // Seul le pseudo est exigé ; en départ rapide, le bouton attend aussi la fin
-  // du chargement puisqu'il lance la course.
-  const syncPlay = () => { majBoutonJouer(); step1Next.disabled = getPseudo().length === 0 || (rapide && !loadingDone); };
+  // Seul le pseudo est exigé ; en départ rapide, rien ne l'est, et le bouton
+  // attend la fin du chargement puisqu'il lance la course.
+  const syncPlay = () => { majBoutonJouer(); step1Next.disabled = rapide ? !loadingDone : getPseudo().length === 0; };
   syncEtape1 = syncPlay;
   pseudoInput.addEventListener("input", syncPlay);
   instaInput.addEventListener("input", syncPlay);
-  // Entrée sur le pseudo : lance la course en départ rapide, sinon passe à
-  // l'Insta ; Entrée sur l'Insta = Continuer.
+  // Entrée sur le pseudo : passe à l'Insta ; Entrée sur l'Insta = Continuer.
   pseudoInput.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    if (!rapide) { instaInput.focus(); return; }
-    if (!step1Next.disabled) { pseudoInput.blur(); step1Next.click(); }
+    instaInput.focus();
   });
   instaInput.addEventListener("keydown", (e) => { if (e.key === "Enter" && !step1Next.disabled) { e.preventDefault(); instaInput.blur(); step1Next.click(); } });
   brancherCentrage();
@@ -1960,19 +2071,19 @@ export function init(d) {
     if (!deps.isGameStartRequested()) audio.lancerBoucleMenu();
   };
   GESTES.forEach((t) => document.addEventListener(t, premierGeste, true));
-  [pseudoInput, instaInput, villeInput, emailInput, $("end-insta-input")].filter(Boolean).forEach((inp) => ["pointerdown", "touchstart", "touchmove", "mousedown"].forEach((t) => inp.addEventListener(t, (e) => e.stopPropagation())));
+  [pseudoInput, instaInput, villeInput, emailInput, $("end-pseudo-input"), $("end-insta-input"), $("end-creer-input")].filter(Boolean).forEach((inp) => ["pointerdown", "touchstart", "touchmove", "mousedown"].forEach((t) => inp.addEventListener(t, (e) => e.stopPropagation())));
   // Les champs : touché (focus) puis rempli, une fois par visite chacun —
   // pour voir lequel fait partir les gens. Jamais la valeur saisie.
   const champsVus = new Set();
-  [["pseudo", pseudoInput], ["insta", instaInput], ["ville", villeInput], ["email", emailInput], ["insta_fin", $("end-insta-input")]].forEach(([nom, inp]) => {
+  [["pseudo", pseudoInput], ["insta", instaInput], ["ville", villeInput], ["email", emailInput], ["pseudo_fin", $("end-pseudo-input")], ["insta_fin", $("end-insta-input")], ["ligue_fin", $("end-creer-input")]].forEach(([nom, inp]) => {
     if (!inp) return;
     const noter = (action) => { const k = `${nom}:${action}`; if (champsVus.has(k)) return; champsVus.add(k); net.evenement("champ", { source: getSource(), details: { champ: nom, action, ou: ou(), partie: getParties() } }); };
     inp.addEventListener("focus", () => noter("touche"));
     inp.addEventListener("change", () => { if (inp.value.trim()) noter("rempli"); });
   });
   step1Next.addEventListener("click", () => {
-    if (!getPseudo()) { pseudoInput.focus(); return; }
     if (rapide) { if (!loadingDone) return; suivi("depart_rapide"); startGame(); return; }
+    if (!getPseudo()) { pseudoInput.focus(); return; }
     enregistrerProfil(); setStep(3);
   });
   $("step2-next").addEventListener("click", () => { if (!loadingDone) return; lsSet(CLE_LIGUE_VUE, "1"); if (getPseudo().length === 0) { setStep(1); return; } startGame(); });
@@ -1990,6 +2101,7 @@ export function init(d) {
   // boucle et gèle la page — syncLoadingUi relit le champ à la fin du
   // chargement, l'input le relit à chaque frappe.
 
+  $("end-pseudo").addEventListener("submit", envoyerPseudoFin);
   $("end-insta").addEventListener("submit", envoyerInstaFin);
   $("end-retour").addEventListener("click", ouvrirRetour);
   retourInput.addEventListener("input", majCompteurRetour);
@@ -2056,7 +2168,7 @@ export function init(d) {
   appliquerModeBeta();
   setView("onboarding");
   // Habitué → directement « Mon cycliste » ; invitation → « Ma ligue » ; sinon l'inscription.
-  poserRapide(!lsGet(CLE_PSEUDO) && !enBeta());
+  poserRapide(!lsGet(CLE_PSEUDO) && !enBeta() && (getParties() === 0 || !!(ligue && ligue.enAttente)));
   syncPlay();
   setStep(!lsGet(CLE_PSEUDO) ? 1 : (ligue && ligue.enAttente) ? 2 : 3);
 }

@@ -1501,3 +1501,23 @@ le plus important ».
   « appuyait, il ne se passait rien »). Clavier : plus de double glissement de la carte.
 - Pas fait : le réparateur de lampadaire (optionnel), les lampadaires « à défaut » non
   reproduits en capture.
+
+## 21 décembre 2026 — la course avant le pseudo
+
+- Tableau de bord du jour : 74 joueurs, 50 ont couru, 21 ont chargé le jeu sans courir. Le premier
+  écran ne demande donc plus rien : « Jouer », la course, puis le pseudo sur l'écran de fin.
+- Le score d'un joueur sans pseudo attend dans son téléphone et part quand il en donne un.
+- Les liens envoyés en message privé portaient `?zero` : chaque réouverture effaçait le joueur. Le
+  jeu l'ignore quand `src=ig-dm`, et PMC Publisher ne le met plus.
+- Clavier Android : l'estimation comptait la barre « ^ v OK » de l'iPhone, la carte montait 18 px
+  trop haut puis redescendait sur « Mon profil ».
+- Ligue : retour d'un joueur, « mon pote n'a pas pu faire de ligue ». La base marche (7 ligues créées
+  depuis le 24 novembre), mais l'écran de fin n'avait aucun chemin vers la création et « Inviter »
+  partageait un lien sans ligue. Le bouton dit maintenant « Créer ma ligue » et la crée sur place.
+- Ordre voulu par Paul : jamais de ligue à la première arrivée, mais proposée dès qu'on rejoue ou
+  qu'on revient. Un joueur revenu sans avoir laissé de pseudo restait en départ rapide et ne voyait
+  jamais la ligue : une partie jouée suffit maintenant à lui ouvrir pseudo → cycliste → ligue. L'invité, lui, garde le départ rapide.
+- Tests : serveurs attachés à `localhost` et port réel relu. Un autre projet ouvert sur le même port
+  passait inaperçu, et le test `tuto` jugeait alors la mauvaise page. Pas 127.0.0.1 : le service
+  worker s'y installe et contournerait la base simulée.
+- Pas fait : adoucir 1 min 55 – 2 min 10.

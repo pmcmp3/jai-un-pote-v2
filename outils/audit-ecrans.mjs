@@ -15,9 +15,9 @@ const CIBLE_MIN = 44, CORPS_MIN = 11;
 let ECRANS = [[320, 568, "iPhone SE 1"], [360, 640, "petit Android"], [375, 667, "iPhone SE"], [393, 852, "iPhone 16"], [412, 915, "Pixel"], [430, 932, "Pro Max"], [844, 390, "paysage"], [820, 1180, "iPad"], [1440, 900, "ordinateur"]];
 const choisis = process.argv.slice(2).filter((a) => /^\d+x\d+$/.test(a));
 if (choisis.length) ECRANS = ECRANS.filter(([w, h]) => choisis.includes(`${w}x${h}`));
-const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5187, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
+const serveur = await createServer({ root: racine, logLevel: "error", server: { host: "localhost", port: 5187, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
 await serveur.listen();
-const port = serveur.config.server.port;
+const port = serveur.httpServer.address().port;
 // Au rechargement, le dernier « cachee » échappe à la simulation : la vraie base est coupée.
 const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP *.supabase.co ~NOTFOUND"] });
 
@@ -103,9 +103,7 @@ for (const [w, h, appareil] of ECRANS) {
     await page.goto(`http://localhost:${port}/?debug&base`);
     await page.waitForFunction(() => document.getElementById("pseudo-input") && getComputedStyle(document.getElementById("overlay")).display !== "none", null, { timeout: 20000 });
     await page.waitForTimeout(6000);
-    await passer("inscription vide");
-    await page.fill("#pseudo-input", "pmc");
-    await passer("inscription remplie");
+    await passer("premier départ");
     // Pseudo enregistré, sans Insta : l'écran de fin montrera la demande d'Insta.
     await page.evaluate(() => localStorage.setItem("jp2Pseudo", "pmc"));
     await page.reload();

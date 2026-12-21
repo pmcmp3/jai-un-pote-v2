@@ -5,9 +5,9 @@ import { chromium } from "playwright-core";
 import { fileURLToPath } from "node:url";
 const racine = fileURLToPath(new URL("..", import.meta.url));
 const sorties = fileURLToPath(new URL("./sorties/", import.meta.url));
-const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5197, strictPort: false } });
+const serveur = await createServer({ root: racine, logLevel: "error", server: { host: "localhost", port: 5197, strictPort: false } });
 await serveur.listen();
-const port = serveur.config.server.port;
+const port = serveur.httpServer.address().port;
 const nav = await chromium.launch({ channel: "chrome", headless: true });
 for (const [nom, membres] of [["seul", ["pmc"]], ["potes", ["pmc", "lea", "marius"]]]) {
   const ctx = await nav.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });

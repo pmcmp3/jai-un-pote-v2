@@ -20,9 +20,9 @@ const racine = fileURLToPath(new URL("..", import.meta.url));
 const dossier = fileURLToPath(new URL("./sorties/sons/", import.meta.url));
 mkdirSync(dossier, { recursive: true });
 
-const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5191, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
+const serveur = await createServer({ root: racine, logLevel: "error", server: { host: "localhost", port: 5191, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
 await serveur.listen();
-const port = serveur.config.server.port;
+const port = serveur.httpServer.address().port;
 const navigateur = await chromium.launch({ channel: "chrome", headless: true });
 const page = await navigateur.newPage();
 await page.goto(`http://localhost:${port}/?debug`);

@@ -13,14 +13,14 @@ let ko = 0;
 const ok = (c, quoi, detail = "") => { console.log(`  ${c ? "ok  " : "KO  "} ${quoi}${detail ? " — " + detail : ""}`); if (!c) ko++; };
 const egal = (a, b, quoi) => ok(JSON.stringify(a) === JSON.stringify(b), quoi, JSON.stringify(a));
 
-const serveur = await createServer({ root: racine, logLevel: "error", server: { port: 5187, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
+const serveur = await createServer({ root: racine, logLevel: "error", server: { host: "localhost", port: 5187, strictPort: false, hmr: false, watch: { ignored: ["**/*"] } } });
 await serveur.listen();
 const navigateur = await chromium.launch({ channel: "chrome", headless: true, args: ["--host-resolver-rules=MAP *.supabase.co ~NOTFOUND"] });
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
 async function arriver(userAgent, recherche, referer) {
   const contexte = await navigateur.newContext({ userAgent, viewport: { width: 390, height: 844 } });
   const page = await contexte.newPage();
-  await page.goto(`http://localhost:${serveur.config.server.port}/?debug${recherche}`, { referer });
+  await page.goto(`http://localhost:${serveur.httpServer.address().port}/?debug${recherche}`, { referer });
   await page.waitForFunction(() => (window.__evenements || []).some((e) => e.type === "arrivee"), null, { timeout: 20000 });
   const e = await page.evaluate(() => window.__evenements.find((x) => x.type === "arrivee"));
   await contexte.close();
