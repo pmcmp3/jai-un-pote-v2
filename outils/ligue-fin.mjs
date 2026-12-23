@@ -1,11 +1,12 @@
 // La ligue depuis l'écran de fin : un joueur parti sans rien écrire crée la
-// sienne après la course, le lien partagé la porte, et un nom déjà pris propose
-// d'entrer dans la ligue. Base simulée : rien ne sort.
+// sienne après la course, le lien partagé la porte, et un nom déjà pris ne
+// fait entrer personne (ligues fermées). Base simulée : rien ne sort.
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { verdict } from "./verdict.mjs";
+import { rpcLigue, secretDe } from "./base-ligues.mjs";
 
 const racine = fileURLToPath(new URL("..", import.meta.url));
 const sorties = fileURLToPath(new URL("./sorties/", import.meta.url));
@@ -28,6 +29,8 @@ async function joueurEnFin() {
     const code = (u.searchParams.get("code") || "").replace("eq.", "");
     if (r.method() !== "GET") {
       const corps = JSON.parse(r.postData() || "{}");
+      const rep = rpcLigue({ ligues, membres }, table, corps);
+      if (rep !== undefined) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(rep) });
       ({ ligues, ligue_membres: membres, ligue_scores: scores }[table] || []).push(corps);
       return route.fulfill({ status: 201, body: "" });
     }
@@ -69,16 +72,16 @@ async function pseudo(page, nom) { await page.fill("#end-pseudo-input", nom); aw
   await page.screenshot({ path: `${sorties}72b-ligue-fin-creee.png` });
   await page.tap("#end-ligue-partager"); await page.waitForTimeout(200);
   const url = await page.evaluate(() => (window.__partages[0] || {}).url);
-  ok(/[?&]ligue=lescopains$/.test(url || ""), "le lien partagé porte la ligue", url);
+  ok((url || "").endsWith(`ligue=${secretDe("LESCOPAINS").toLowerCase()}`), "le lien partagé porte le secret de la ligue", url);
 }
 { // 2. Le nom d'une ligue existante.
   const { page, ligues, membres } = await joueurEnFin();
   await pseudo(page, "max");
   await page.tap("#end-ligue-partager");
   await page.fill("#end-creer-input", "Gamers"); await page.tap("#end-creer-ok"); await page.waitForTimeout(500);
-  ok((await texte(page)).includes("existe déjà") && (await page.textContent("#end-creer-ok")) === "Rejoindre" && !membres.some((m) => m.pseudo === "max"), "nom déjà pris : il propose de rejoindre, sans le faire");
+  ok((await texte(page)).includes("existe déjà") && (await page.textContent("#end-creer-ok")).trim() === "Créer", "nom déjà pris : il dit de demander le lien", await texte(page));
   await page.tap("#end-creer-ok"); await page.waitForTimeout(500);
-  ok(membres.some((m) => m.code === "GAMERS" && m.pseudo === "max") && ligues.length === 1, "le joueur entre dans la ligue existante");
+  ok(!membres.some((m) => m.pseudo === "max") && ligues.length === 1, "insister ne fait pas entrer dans la ligue existante");
 }
 { // 3. Revenir sans avoir laissé de pseudo : la ligue est quand même sur le chemin.
   const { page } = await joueurEnFin();
@@ -94,4 +97,4 @@ async function pseudo(page, nom) { await page.fill("#end-pseudo-input", nom); aw
 ok(erreurs.length === 0, "aucune erreur JavaScript", erreurs[0]);
 await navigateur.close();
 await serveur.close();
-verdict(!echecs.length, echecs.length ? `ligue sur l'écran de fin : ${echecs.join(" ; ")}` : "la ligue se crée depuis l'écran de fin, le lien la porte, un nom pris propose de rejoindre");
+verdict(!echecs.length, echecs.length ? `ligue sur l'écran de fin : ${echecs.join(" ; ")}` : "la ligue se crée depuis l'écran de fin, le lien la porte, un nom pris ne fait entrer personne");

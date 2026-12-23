@@ -282,15 +282,24 @@ intégré d'Instagram d'abord**, portrait natif.
     garde ses 60.
   - **Les ligues de test ne sont jamais supprimées, elles sortent par `concours = false`**
     (ESSAI et ses 5 faux scores, les essais de septembre). Un `update … set concours = true` les
-    fait revenir. La ligue du bureau est `BRUNO` (`?ligue=BRUNO`, 21 places, en concours).
-  - ⚠️ **Le NOM choisi devient le code et le lien** (15 novembre 2026, demandé : « mon ami
-    Thomas aimerait avoir son propre nom de ligue et l'envoyer à ses copains ») : « Les Gamers »
-    → code `LESGAMERS` → `…/?ligue=lesgamers` (minuscules dans le lien, capitales en base ;
-    accents retirés, 20 caractères max, 3 minimum — `net.codeDepuisNom`). Aperçu du lien en
-    direct sous le champ. Nom déjà pris → « déjà pris », vérifié AVANT l'insert. Champ vide →
-    code au hasard de 5 lettres comme avant. Le message WhatsApp/SMS porte « Ligue « nom » : ».
-    Les anciens codes (BRUNO, PMCMP…) marchent toujours. Aucune modération des noms (assumé).
-    Test : `outils/ligue-nom.mjs` (base simulée), dans `npm run verif`.
+    fait revenir. La ligue du bureau est `BRUNO` (21 places, en concours).
+  - ⚠️ **LIGUES FERMÉES** (23 décembre 2026 : « Ferme les ligues » — un inconnu était entré chez
+    une fan en recopiant le nom lu au classement). Deux identifiants, à ne jamais confondre :
+    - `ligue.code` = le nom normalisé (« Les Gamers » → `LESGAMERS`, `net.codeDepuisNom`, 3 à 20
+      caractères). **Public** : graine de la route, clé des scores, classements, événements.
+    - `ligue.secret` = 8 caractères tirés par la base. C'est LUI qui fait entrer, il n'existe que
+      dans le lien (`…/?ligue=k7m2p9xa`) et dans le code affiché aux membres (`cleLigue()`).
+      Ne jamais l'écrire dans un événement, un score ou un classement.
+    - La base tranche, pas le jeu : `ligue_creer`, `ligue_rejoindre` (pseudo vide = lire
+      l'invitation sans entrer), `ligue_presences`. Un téléphone déjà membre retrouve son secret
+      par le code public ; un score envoyé dans une ligue dont on n'est pas membre part sous
+      `PMCMP`. Une invitation qui échoue rend la ligue d'avant (`ligueAvant`).
+    - Ligues ouvertes : colonne `ligues.ouverte` (PMCMP, BETA). Exclure quelqu'un : bloc commenté
+      en bas de `supabase/LIGUES-FERMEES-2-A-COLLER.sql`.
+    - ⚠️ Ordre : fichier SQL 1 → `./deploy.sh` (il refuse sans le fichier 1) → fichier SQL 2. Recoller un vieux fichier SQL
+      rouvre l'entrée libre : repasser le 2 ensuite.
+    - Nom déjà pris → « déjà pris », sans proposer d'entrer. Champ vide → nom au hasard. Aucune
+      modération des noms (assumé). Tests : `ligue-nom`, `ligue-fin`, `sql`.
   - Tout est additionné par la BASE (vues `concours_ligues` et `concours_joueurs`) : le jeu ne
     voit que son propre score, il ne pourrait rien totaliser. Il lit, il n'écrit pas.
   - ⚠️ Un joueur ne compte que pour **UNE** ligue, celle où il a fait son meilleur score
@@ -300,11 +309,10 @@ intégré d'Instagram d'abord**, portrait natif.
     `config.concoursFin` n'est que le repli hors réseau. Les deux doivent coïncider.
   - Les ligues de test sortent du classement par la colonne `ligues.concours`, jamais par le
     jeu. La ligue de démo reste en base : c'est le peloton de ceux qui jouent sans ligue.
-  - ⚠️ **UN APPAREIL = UN POTE** (13 novembre 2026, trouvé par un audit à l'aveugle du règlement) :
-    `net.potesActifs()` comptait les PSEUDOS, donc vingt pseudos créés sur un seul téléphone
-    donnaient le boost ×3 en dix minutes — mieux que recruter de vrais potes. La commission
-    dédoublonnait déjà par appareil ; le boost était la moitié oubliée de la même règle. Ne pas
-    revenir à un comptage par pseudo.
+  - ⚠️ **LE BOOST COMPTE DES PERSONNES** (23 décembre 2026) : ni les pseudos (vingt pseudos sur un
+    téléphone donnaient ×3), ni les appareils (un joueur sur huit téléphones comptait pour huit).
+    `net.compterPersonnes()` : un pote = un pseudo ET un téléphone, chacun servant une seule fois.
+    La base donne des numéros de téléphone opaques : `ligue_scores.appareil` n'est plus lisible.
   - ⚠️ **La cadence se compte par APPAREIL, jamais par pseudo** : les pseudos ne sont pas uniques
     et rien ne les protège, donc dix scores bidons sous le pseudo d'un rival faisaient refuser le
     sien (sabotage gratuit et intraçable). Corrigé dans `AVANT-LE-LANCEMENT.sql`.

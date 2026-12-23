@@ -713,8 +713,15 @@ const ligueBloc = $("ligue-bloc"), ligueSans = $("ligue-sans"), ligueAvec = $("l
 const ligueInput = $("ligue-input"), ligueRejoindre = $("ligue-rejoindre"), ligueCreer = $("ligue-creer");
 const ligueCodeEl = $("ligue-code"), ligueMembresEl = $("ligue-membres"), liguePartager = $("ligue-partager"), ligueQuitter = $("ligue-quitter"), ligueMsg = $("ligue-msg");
 const endLigue = $("end-ligue"), endLigueCode = $("end-ligue-code"), endLigueListe = $("end-ligue-liste"), endLiguePartager = $("end-ligue-partager");
-let ligue = null;           // { code, membres: [] }
-let ligueInvitation = null; // code reçu par l'URL, en attente d'un pseudo
+// { code, secret, ouverte, nom, membres: [], enAttente }. `code` = identifiant
+// public (route, scores, classements) ; `secret` = ce qui fait ENTRER, jamais
+// envoyé ailleurs que dans le lien d'invitation (net.js, « ligues fermées »).
+let ligue = null;
+let ligueAvant = null;      // sa ligue d'avant une invitation : rendue si l'invitation échoue
+let invitationLue = null;   // promesse : l'invitation (ou le secret de sa ligue) en cours de lecture
+// Ce qu'on donne à un pote pour entrer. "" = pas encore connu.
+function cleLigue() { return !ligue ? "" : ligue.demo || ligue.ouverte ? ligue.code : ligue.secret || ""; }
+const MSG_FERMEE = "Cette ligue est fermée : demande le lien à un pote.";
 
 export function getLigue() { return ligue; }
 // --- LIGUE DÉMO -----------------------------------------------------------------
@@ -855,13 +862,14 @@ function afficherLigue() {
     majConcoursMenu();
     return;
   }
-  ligueCodeEl.textContent = ligue.code;
-  ligueCodeEl.style.fontSize = ligue.code.length > 11 ? "18px" : ligue.code.length > 7 ? "24px" : "";
-  $("ligue-titre").textContent = ligue.demo ? "Ma ligue" : ligue.nom || ligue.code.toLowerCase();
+  const cle = cleLigue();
+  ligueCodeEl.textContent = cle || "…";
+  ligueCodeEl.style.fontSize = cle.length > 11 ? "18px" : cle.length > 7 ? "24px" : "";
+  $("ligue-titre").textContent = ligue.demo ? "Ma ligue" : ligue.nom || (attente ? "La ligue de tes potes" : ligue.code.toLowerCase());
   const lienEl = $("ligue-lien");
   // Le lien reste dans la page (lecteurs d'écran, tests) mais ne s'affiche plus :
   // le code en gros et « Inviter tes potes » suffisent (21 novembre 2026, « trop de texte »).
-  if (lienEl) { lienEl.textContent = lienCourt(ligue.code); lienEl.classList.add("hidden"); }
+  if (lienEl) { lienEl.textContent = cle ? lienCourt(cle) : ""; lienEl.classList.add("hidden"); }
   liguePartager.classList.toggle("hidden", !!ligue.enAttente);
   const bonusEl = $("ligue-bonus");
   if (bonusEl) bonusEl.classList.toggle("hidden", !!ligue.enAttente);
@@ -895,7 +903,7 @@ async function rejoindre(code, creer = false) {
   const pseudo = getPseudo();
   if (!pseudo) { ligueMessage("Écris ton pseudo d'abord."); pseudoInput.focus(); return false; }
   code = net.normaliserCode(code);
-  if (code.length < 3) { ligueMessage(creer ? "Nom de ligue trop court : 3 lettres minimum." : "Écris le code ou le nom de la ligue."); return false; }
+  if (code.length < 3) { ligueMessage(creer ? "Nom de ligue trop court : 3 lettres minimum." : "Écris le code envoyé par ton pote."); return false; }
   if (demo) {
     // Démo : créer = une ligue où l'on est seul ; rejoindre = la ligue démo pleine.
     ligue = { code, membres: creer ? [{ nom: pseudo, skin: null }] : DEMO.noms.map((nom) => ({ nom, skin: null })), demo: true };
@@ -906,16 +914,18 @@ async function rejoindre(code, creer = false) {
   const invitation = !!(ligue && ligue.enAttente);
   // Ce téléphone se souvient-il d'être DÉJÀ dans cette ligue ? Si oui, un
   // pseudo déjà présent, c'est le sien ; sinon c'est peut-être un homonyme.
-  const dejaDedans = !!(ligue && ligue.code === code && !ligue.enAttente);
+  const dejaDedans = !!(ligue && (ligue.code === code || ligue.secret === code) && !ligue.enAttente);
   const nomEl = $("ligue-nom");
   const r = creer ? await net.creerLigue(code, pseudo, getSkin(), nomEl ? nomEl.value : "") : await net.rejoindreLigue(code, pseudo, getSkin(), dejaDedans);
   erreurLigue = r.erreur || null;
   if (r.erreur) {
-    ligueMessage(r.erreur === "pris" ? `Le nom « ${(nomEl && nomEl.value.trim()) || code.toLowerCase()} » est déjà pris. Change-le ou ajoute un chiffre.` : r.erreur === "complete" ? `Cette ligue est complète (${net.LIGUE_MAX} max).` : r.erreur === "inexistante" ? "Cette ligue n'existe pas." : r.erreur === "vague" ? `${window.CONFIG.liguesParVague || 5} ligues sont déjà en course cette semaine. La tienne démarre lundi : réessaie à ce moment-là.` : "Pas de réseau, réessaie.");
-    if (ligue && ligue.enAttente) { ligue = null; memoriserLigue(); afficherLigue(); }
+    const texte = r.erreur === "pris" ? `Le nom « ${(nomEl && nomEl.value.trim()) || code.toLowerCase()} » est déjà pris. Change-le ou ajoute un chiffre.` : r.erreur === "complete" ? `Cette ligue est complète (${r.plafond || net.LIGUE_MAX} max).` : r.erreur === "fermee" ? MSG_FERMEE : r.erreur === "inexistante" ? "Ce code n'existe pas : demande le lien à un pote." : r.erreur === "vague" ? `${window.CONFIG.liguesParVague || 5} ligues sont déjà en course cette semaine. La tienne démarre lundi : réessaie à ce moment-là.` : "Pas de réseau, réessaie.";
+    if (ligue && ligue.enAttente) rendreLigueAvant();
+    ligueMessage(texte);
     return false;
   }
-  ligue = { code, membres: r.membres, nom: r.nom || (creer && nomEl ? nomEl.value.trim() : null) || null };
+  code = r.code; ligueAvant = null;
+  ligue = { code, secret: r.secret, ouverte: r.ouverte, membres: r.membres, nom: r.nom || (creer && nomEl ? nomEl.value.trim() : null) || null };
   // La ligue porte le nom du village : on le garde aussi comme village du joueur.
   if (creer && nomEl && nomEl.value.trim() && !getVille()) { villeInput.value = nomEl.value.trim().slice(0, 24); lsSet(CLE_VILLE, getVille()); }
   if (creer && nomEl) { nomEl.value = ""; majApercuNom(); }
@@ -927,8 +937,36 @@ async function rejoindre(code, creer = false) {
   if (invitation) net.evenement("invitation_acceptee", { pseudo, ligue: code, source: getSource() });
   return true;
 }
-// Le lien d'invitation porte le code en minuscules (?ligue=lesgamers) : c'est
-// lui qui s'affiche dans WhatsApp, et le jeu le remet en capitales à l'arrivée.
+// Une invitation qui échoue ne fait pas perdre la ligue où l'on était déjà.
+function rendreLigueAvant() {
+  ligue = ligueAvant; ligueAvant = null;
+  memoriserLigue(); appliquerNomsLigue(); afficherLigue(); rafraichirBoost();
+}
+// Au démarrage : l'invitation du lien (?ligue=secret) prend son vrai nom et son
+// vrai code ; une ligue où l'on est déjà récupère son secret (membres d'avant
+// la fermeture, ou secret changé après une exclusion). Sans réseau, rien ne bouge.
+async function lireLigue() {
+  const l = ligue;
+  if (!l || demo || !net.estConfigure()) return;
+  const attente = !!l.enAttente;
+  let r = await net.lireInvitation(attente ? l.secret : l.code);
+  // Membre d'avant la fermeture dont le téléphone n'est pas encore connu.
+  if (!attente && r && r.erreur === "fermee" && !l.secret && getPseudo()) r = await net.rejoindreLigue(l.code, getPseudo(), getSkin(), true);
+  if (!r || ligue !== l) return; // pas de réseau, ou il a changé de ligue entre-temps
+  if (r.erreur) {
+    if (r.erreur !== "fermee" && !(attente && r.erreur === "inexistante")) return;
+    if (!attente) ligueAvant = null;
+    rendreLigueAvant();
+    ligueMessage(attente && r.erreur === "inexistante" ? "Ce lien d'invitation n'existe pas : redemande-le à ton pote." : MSG_FERMEE);
+    return;
+  }
+  if (attente && ligueAvant && ligueAvant.code === r.code) { ligue = ligueAvant; ligueAvant = null; }
+  Object.assign(ligue, { code: r.code, secret: r.secret, ouverte: !!r.ouverte, nom: r.nom || ligue.nom || null });
+  if (!ligue.enAttente) memoriserLigue();
+  afficherLigue();
+}
+// Le lien d'invitation porte le SECRET en minuscules (?ligue=k7m2p9xa) ; le jeu
+// le remet en capitales à l'arrivée.
 function lienLigue(code) { return `${window.CONFIG.lienJeu || location.origin + location.pathname}?ligue=${String(code).toLowerCase()}`; }
 function lienCourt(code) { return lienLigue(code).replace(/^https?:\/\//, ""); }
 // Nom de ligue → code. Rien de tapé : un code au hasard, comme avant.
@@ -946,8 +984,8 @@ function majApercuNom() {
   if (!nomEl.value.trim()) { el.textContent = ""; return; }
   if (code.length < 3) { el.textContent = "3 lettres minimum."; return; }
   // Plus de lien affiché sous le champ (21 novembre 2026, « pas très beau ») :
-  // on crée la ligue, puis on invite. Le lien reste lisible par les tests.
-  el.dataset.lien = lienCourt(code);
+  // on crée la ligue, puis on invite. Le code reste lisible par les tests.
+  el.dataset.code = code;
 }
 
 // --- LE CONCOURS -----------------------------------------------------------------
@@ -1336,9 +1374,12 @@ function initPartage() {
 // ligue (donc à tout le monde tant que la base n'est pas en place).
 async function partagerLigue(texte, texteSansLigue = "Viens jouer à « J'ai un pote », le jeu de PMC : plus on est de potes, plus on marque") {
   suivi("partage_ouvert", { depuis: ou() });
-  const vraie = !!(ligue && !ligue.enAttente && !demo && ligue.code);
+  // Secret pas encore reçu (réseau lent au démarrage) : on le redemande. Sans
+  // lui, le lien ne ferait entrer personne : on partage alors le jeu tout court.
+  if (ligue && !ligue.enAttente && !demo && !cleLigue()) await lireLigue();
+  const vraie = !!(ligue && !ligue.enAttente && !demo && cleLigue());
   const code = vraie ? ligue.code : "";
-  const url = vraie ? lienLigue(code) : `${window.CONFIG.lienJeu || location.origin + location.pathname}?src=partage`; // avec une ligue, ?ligue= dit déjà que c'est une invitation
+  const url = vraie ? lienLigue(cleLigue()) : `${window.CONFIG.lienJeu || location.origin + location.pathname}?src=partage`; // avec une ligue, ?ligue= dit déjà que c'est une invitation
   messageChoisi = vraie ? messageDefaut() : null;
   const perso = vraie ? texteMessage() : null;
   const msg = vraie ? avecNomLigue(perso || texte) : texteSansLigue;
@@ -1367,6 +1408,7 @@ function lienInstaPmc() {
 // rejoint depuis apparaissent).
 export async function preparerLigue() {
   if (demo) { appliquerNomsLigue(); await rafraichirBoost(); return; }
+  if (invitationLue) await invitationLue;
   if (ligue && ligue.enAttente && !getPseudo()) {
     // Invité sans pseudo : il court déjà avec les potes de la ligue, et la
     // rejoint en donnant son pseudo sur l'écran de fin.
@@ -1374,7 +1416,8 @@ export async function preparerLigue() {
     friends.setNomsLigue(deja && deja.length ? deja : null);
     return;
   }
-  if (ligue && ligue.enAttente) { await rejoindre(ligue.code); ligueInvitation = null; }
+  if (ligue && ligue.enAttente) await rejoindre(ligue.secret);
+  else if (ligue && !cleLigue()) await lireLigue();
   if (!ligue) { friends.setNomsLigue(null); return; }
   const membres = await net.membres(ligue.code);
   if (membres) { ligue.membres = membres; memoriserLigue(); }
@@ -1509,7 +1552,7 @@ function initLigue() {
   afficherBoost();
   rafraichirBoost();
   const b = $("boost-ligue");
-  if (b) b.addEventListener("click", () => { if (ligue && !ligue.enAttente) partagerLigue(`Viens jouer 30 s dans ma ligue « J'ai un pote » (code ${ligue.code}) : ça me booste mes points !`); else if (!enBeta()) setStep(2); });
+  if (b) b.addEventListener("click", () => { if (ligue && !ligue.enAttente) partagerLigue(`Viens jouer 30 s dans ma ligue « J'ai un pote » : ça me booste mes points !`); else if (!enBeta()) setStep(2); });
   try { const j = lsGet(CLE_LIGUE); if (j) ligue = JSON.parse(j); } catch (e) { ligue = null; }
   if (demo && !demoCree) ligue = { code: DEMO.code, membres: DEMO.noms.map((nom) => ({ nom, skin: null })), demo: true };
   try {
@@ -1517,12 +1560,13 @@ function initLigue() {
     // Le lien d'invitation suffit : la personne fait déjà partie de la ligue,
     // elle n'a plus qu'à écrire son pseudo (l'adhésion part au JOUER).
     if (code) {
-      ligueInvitation = net.normaliserCode(code);
-      if (!ligue || ligue.code !== ligueInvitation) ligue = { code: ligueInvitation, membres: [], enAttente: true };
+      const cle = net.normaliserCode(code);
+      if (!ligue || (ligue.code !== cle && ligue.secret !== cle)) { ligueAvant = ligue; ligue = { code: cle, secret: cle, membres: [], enAttente: true }; }
       const url = new URL(location.href); url.searchParams.delete("ligue"); history.replaceState(null, "", url.toString());
     }
   } catch (e) { /* rien */ }
   afficherLigue(); appliquerNomsLigue();
+  invitationLue = lireLigue();
   // Le boost compte les potes de la ligue : on le recalcule une fois la ligue lue.
   rafraichirBoost();
   ligueRejoindre.addEventListener("click", () => rejoindre(ligueInput.value));
@@ -1537,20 +1581,21 @@ function initLigue() {
   ligueQuitter.addEventListener("click", () => { stopperArrivees(); ligue = null; memoriserLigue(); appliquerNomsLigue(); afficherLigue(); appliquerModeBeta(); });
   const copierCode = async () => {
     if (!ligue) return;
-    const ok = await copierTexte(ligue.code);
-    ligueMessage(ok ? `Code ${ligue.code} copié !` : `Ton code : ${ligue.code}`);
+    const cle = cleLigue();
+    if (!cle) { ligueMessage("Pas de réseau, réessaie."); return; }
+    const ok = await copierTexte(cle);
+    ligueMessage(ok ? `Code ${cle} copié !` : `Ton code : ${cle}`);
     const aide = $("ligue-code-aide"); if (aide && ok) { aide.textContent = "Copié !"; setTimeout(() => { aide.textContent = "Touche pour copier"; }, 1600); }
   };
   $("ligue-code-btn").addEventListener("click", copierCode);
   $("end-ligue-titre").addEventListener("click", async () => {
-    if (!ligue || ligue.demo || !ligue.code) return;
-    const ok = await copierTexte(lienLigue(ligue.code));
+    if (!ligue || ligue.demo || !cleLigue()) return;
+    const ok = await copierTexte(lienLigue(cleLigue()));
     const c = $("end-ligue-copier"); if (c && ok) { c.textContent = "lien copié !"; setTimeout(() => { c.textContent = "copier le lien"; }, 1600); }
   });
-  liguePartager.addEventListener("click", () => partagerLigue(`Tu es dans ma ligue « J'ai un pote » (code ${ligue ? ligue.code : ""}) : tu pédales derrière moi, viens battre mon score`));
+  liguePartager.addEventListener("click", () => partagerLigue(`Tu es dans ma ligue « J'ai un pote » : tu pédales derrière moi, viens battre mon score`));
   $("end-creer").addEventListener("submit", envoyerCreerFin);
-  $("end-creer-input").addEventListener("input", () => { if (nomARejoindre) { nomARejoindre = null; texteCreerFin("Donne un nom à ta ligue, puis invite tes potes :"); } });
-  endLiguePartager.addEventListener("click", () => sansLigueFin() ? ouvrirCreerFin() : partagerLigue(`J'ai fait ${scoreVal.textContent} pts dans notre ligue « J'ai un pote » (code ${ligue ? ligue.code : ""}), même course pour tout le monde. Viens me battre`, `J'ai fait ${scoreVal.textContent} pts à « J'ai un pote », le jeu de PMC. Viens me battre`));
+  endLiguePartager.addEventListener("click", () => sansLigueFin() ? ouvrirCreerFin() : partagerLigue(`J'ai fait ${scoreVal.textContent} pts dans notre ligue « J'ai un pote », même course pour tout le monde. Viens me battre`, `J'ai fait ${scoreVal.textContent} pts à « J'ai un pote », le jeu de PMC. Viens me battre`));
   ["pointerdown", "touchstart", "touchmove", "mousedown"].forEach((t) => ligueInput.addEventListener(t, (e) => e.stopPropagation()));
   ligueInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); rejoindre(ligueInput.value); } });
 }
@@ -1672,7 +1717,8 @@ async function envoyerPseudoFin(e) {
 // La ligue depuis l'écran de fin : un joueur parti vite et qui enchaîne les
 // courses ne repasse jamais par le menu. Sans ligue, le bouton d'invitation
 // devient « Créer ma ligue » ; il exige un pseudo (la base aussi).
-let nomARejoindre = null; // le nom existe déjà : le même bouton propose d'y entrer
+// ⚠️ Un nom déjà pris ne propose PLUS d'entrer dans la ligue (23 décembre 2026) :
+// c'est par là, et par le menu, qu'on entrait chez des inconnus.
 function sansLigueFin() { return ligueDispo() && !demo && !ligue; }
 function majLigueFin() {
   const sans = sansLigueFin();
@@ -1684,10 +1730,9 @@ function fermerCreerFin() {
   endLiguePartager.classList.remove("hidden");
   majLigueFin();
 }
-function texteCreerFin(t, bouton = "Créer") { $("end-creer-texte").textContent = t; $("end-creer-ok").textContent = bouton; }
+function texteCreerFin(t) { $("end-creer-texte").textContent = t; }
 function ouvrirCreerFin() {
   if (!getPseudo()) { annoncer("Écris ton pseudo d'abord."); $("end-pseudo-input").focus(); return; }
-  nomARejoindre = null;
   $("end-creer-input").value = "";
   $("end-creer-row").classList.remove("hidden");
   texteCreerFin("Donne un nom à ta ligue, puis invite tes potes :");
@@ -1701,22 +1746,20 @@ async function envoyerCreerFin(e) {
   const champ = $("end-creer-input"), bouton = $("end-creer-ok"), nom = champ.value.trim();
   if (bouton.disabled) return;
   if (net.normaliserCode(nom).length < 3) { texteCreerFin("3 lettres minimum :"); champ.focus(); return; }
-  const creer = nomARejoindre !== nom;
   bouton.disabled = true;
-  if (creer) $("ligue-nom").value = nom;
-  const ok = await rejoindre(nom, creer);
+  $("ligue-nom").value = nom;
+  const ok = await rejoindre(nom, true);
   bouton.disabled = false;
   if (!ok) {
-    nomARejoindre = creer && erreurLigue === "pris" ? nom : null;
-    if (nomARejoindre) texteCreerFin(`La ligue « ${nom} » existe déjà. C'est celle de tes potes ? Sinon, change le nom.`, "Rejoindre");
+    if (erreurLigue === "pris") texteCreerFin(`La ligue « ${nom} » existe déjà. C'est celle de tes potes ? Demande-leur le lien. Sinon, change le nom.`);
     else texteCreerFin(ligueMsg.textContent || "Ça n'a pas marché, réessaie.");
     return;
   }
   champ.blur();
   $("end-creer-row").classList.add("hidden");
-  texteCreerFin(statutLigue && !creer ? statutLigue : creer ? `Ta ligue « ${ligue.nom || nom} » est créée. Invite tes potes !` : `Tu es dans la ligue « ${ligue.nom || nom} ».`);
+  texteCreerFin(`Ta ligue « ${ligue.nom || nom} » est créée. Invite tes potes !`);
   endLiguePartager.classList.remove("hidden");
-  suivi("ligue_fin_faite", { creee: creer });
+  suivi("ligue_fin_faite", { creee: true });
 }
 // L'Insta qu'on n'a pas demandé au départ : sur l'écran de fin, tant qu'il
 // manque. C'est par là qu'on prévient la ligue gagnante du concours.

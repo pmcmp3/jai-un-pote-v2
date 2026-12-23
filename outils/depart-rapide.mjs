@@ -11,6 +11,7 @@ import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { verdict } from "./verdict.mjs";
+import { rpcLigue, secretDe } from "./base-ligues.mjs";
 
 const racine = fileURLToPath(new URL("..", import.meta.url));
 const sorties = fileURLToPath(new URL("./sorties/", import.meta.url));
@@ -30,12 +31,14 @@ const visible = (sel) => page.evaluate((sel) => { const el = document.querySelec
 // La base est servie ici : rien ne sort, et chaque score envoyé est noté.
 // `membres` = la ligue de l'invitation (« GAMERS »), complétée par les entrées.
 const scores = [], membres = [{ code: "GAMERS", pseudo: "lola", skin: null }];
+const base = { ligues: [{ code: "GAMERS", nom: "Les Gamers" }], membres };
 await page.context().route(/supabase\.co/, async (route) => {
   const r = route.request(), table = new URL(r.url()).pathname.split("/").pop();
   if (r.method() !== "GET") {
     const corps = JSON.parse(r.postData() || "{}");
+    const rep = rpcLigue(base, table, corps);
+    if (rep !== undefined) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(rep) });
     if (table === "ligue_scores") scores.push(corps);
-    if (table === "ligue_membres") membres.push(corps);
     return route.fulfill({ status: 201, body: "" });
   }
   let corps = [];
@@ -111,7 +114,7 @@ ok(scores.length === 0 && attente && attente.metres > 0, "aucun score envoyé, i
 // Fermer sans répondre et revenir : toujours neuf, une course plus courte ne
 // remplace pas le meilleur score en attente.
 await page.evaluate(() => { const c = JSON.parse(localStorage.getItem("jp2ScoreAttente")); c.metres = 54321; localStorage.setItem("jp2ScoreAttente", JSON.stringify(c)); });
-await page.goto(`http://localhost:${port}/?debug&base&ligue=GAMERS`);
+await page.goto(`http://localhost:${port}/?debug&base&ligue=${secretDe("GAMERS")}`);
 await pret();
 await page.waitForFunction(() => !document.getElementById("step1-next").disabled, null, { timeout: 20000 });
 ok(!(await visible("#pseudo-input")), "deuxième visite sans pseudo, par une invitation : toujours aucun champ");

@@ -30,6 +30,15 @@ async function post(table, body, extra = {}, query = "") {
   } catch (e) { return false; }
 }
 
+// Une fonction de la base (supabase/LIGUES-FERMEES-*.sql). null = pas de réseau.
+async function rpc(fonction, args) {
+  if (!configured()) return null;
+  try {
+    const res = await fetch(url(`rpc/${fonction}`), { method: "POST", headers: headers(), body: JSON.stringify(args) });
+    return res.ok ? await res.json() : null;
+  } catch (e) { return null; }
+}
+
 // --- Le joueur, son appareil, sa variante ------------------------------------
 // Identifiant anonyme tiré au sort au premier chargement et gardé dans le
 // téléphone : il ne dit pas QUI joue. Il sert à deux choses — reconnaître un
@@ -77,16 +86,10 @@ export async function creerLigue(code, pseudo, skin = null, nom = "") {
     const n = await liguesCetteSemaine();
     if (n !== null && n >= cap) return { erreur: "vague" };
   }
-  // Le code est le nom choisi : il peut déjà être pris. On le dit AVANT
-  // d'écrire (sinon l'insert échoue en conflit et on afficherait « pas de réseau »).
-  const deja = await get("ligues", `?code=eq.${encodeURIComponent(code)}&select=code`);
-  if (!deja) return { erreur: "reseau" };
-  if (deja.length) return { erreur: "pris" };
   // Le nom s'affiche dans le classement du concours : un code à cinq lettres
-  // ne se reconnaît pas, « les Bonnets » si.
-  const ok = await post("ligues", { code, nom: String(nom || "").trim().slice(0, 28) || `Ligue de ${pseudo}`, createur: pseudo });
-  if (!ok) return { erreur: "reseau" };
-  return rejoindreLigue(code, pseudo, skin);
+  // ne se reconnaît pas, « les Bonnets » si. La base répond « pris » elle-même.
+  const r = await rpc("ligue_creer", { p_code: code, p_nom: String(nom || "").trim().slice(0, 28), p_pseudo: pseudo, p_skin: skin ? JSON.stringify(skin) : null, p_appareil: joueurId() });
+  return entree(r, true);
 }
 
 export const LIGUE_MAX = 31; // toi + 30 potes (boost de ligue, 22 novembre 2026)
@@ -95,8 +98,14 @@ export const LIGUE_MAX = 31; // toi + 30 potes (boost de ligue, 22 novembre 2026
 export function estBeta(code) { return Boolean(window.CONFIG.ligueBeta) && code === window.CONFIG.ligueBeta; }
 export function plafondLigue(code) { return estBeta(code) ? (window.CONFIG.ligueBetaPlafond || 60) : LIGUE_MAX; }
 
-// Adhésion idempotente (doublon ignoré). Renvoie { membres }, { membres,
-// homonyme: true } ou { erreur } ("inexistante", "complete", "reseau").
+// LIGUES FERMÉES (23 décembre 2026) : le code d'une ligue est son NOM, affiché
+// au classement — n'importe qui pouvait entrer en le recopiant. Il reste
+// l'identifiant public (route, scores, classements), mais on entre avec le
+// SECRET porté par le lien d'invitation. `cle` = ce secret, ou le code pour une
+// ligue ouverte (démo) ou un téléphone déjà membre. C'est la base qui tranche.
+//
+// Renvoie { code, secret, ouverte, nom, membres, homonyme } ou { erreur }
+// ("fermee", "inexistante", "complete", "reseau").
 //
 // `dejaDedans` = ce téléphone se souvient d'être dans cette ligue. Sinon, un
 // pseudo déjà présent est probablement un HOMONYME — et deux « tom » ne font
@@ -105,22 +114,18 @@ export function plafondLigue(code) { return estBeta(code) ? (window.CONFIG.ligue
 // score sans le voir. On ne BLOQUE pas (ce peut être lui, sur un
 // nouveau téléphone, et le priver de son pseudo lui coûterait son record) :
 // on le prévient, c'est tout.
-export async function rejoindreLigue(code, pseudo, skin = null, dejaDedans = false) {
-  // `select=*` (et pas `code`) : la colonne `plafond` n'existe pas avant la
-  // migration bêta, et PostgREST refuserait un select la nommant.
-  const existe = await get("ligues", `?code=eq.${encodeURIComponent(code)}&select=*`);
-  if (!existe) return { erreur: "reseau" };
-  if (!existe.length) return { erreur: "inexistante" };
-  const cap = Number(existe[0] && existe[0].plafond) || plafondLigue(code);
-  const avant = (await membres(code)) || [];
-  const pris = avant.some((m) => m.nom === pseudo);
-  if (!pris && avant.length >= cap) return { erreur: "complete" };
-  const homonyme = pris && !dejaDedans;
-  // Adhésion (doublon ignoré) puis mise à jour du skin si la colonne existe.
-  await post("ligue_membres", { code, pseudo, skin: skin ? JSON.stringify(skin) : null }, { Prefer: "return=minimal,resolution=merge-duplicates" }, "?on_conflict=code,pseudo");
-  const liste = await membres(code);
-  return liste ? { membres: liste, homonyme, nom: (existe[0] && existe[0].nom) || null } : { erreur: "reseau" };
+export async function rejoindreLigue(cle, pseudo, skin = null, dejaDedans = false) {
+  return entree(await rpc("ligue_rejoindre", { p_cle: cle, p_pseudo: pseudo, p_skin: skin ? JSON.stringify(skin) : null, p_appareil: joueurId() }), dejaDedans);
 }
+async function entree(r, dejaDedans) {
+  if (!r) return { erreur: "reseau" };
+  if (r.erreur) return r;
+  const liste = await membres(r.code);
+  return liste ? { code: r.code, secret: r.secret, ouverte: !!r.ouverte, nom: r.nom || null, membres: liste, homonyme: !!r.pris && !dejaDedans } : { erreur: "reseau" };
+}
+// Lire une invitation (ou retrouver le secret de SA ligue) sans rien écrire :
+// { code, nom, secret, ouverte }, { erreur } ou null (pas de réseau).
+export function lireInvitation(cle) { return rpc("ligue_rejoindre", { p_cle: cle, p_appareil: joueurId() }); }
 
 // Membres = [{ nom, skin }] dans l'ordre d'arrivée.
 export async function membres(code) {
@@ -157,29 +162,36 @@ export async function envoyerScore(code, pseudo, metres, potes, mode = "course",
 
 // Boost de ligue : les AUTRES membres qui ont fait au moins une course de
 // `boostLigueDureeS` secondes dans cette ligue (null = pas de réseau).
-//
-// ⚠️ UN APPAREIL = UN POTE, jamais un pseudo (13 novembre 2026). Un audit à
-// l'aveugle du concours l'a trouvé : on comptait les pseudos distincts, donc
-// vingt pseudos créés sur un SEUL téléphone — dix minutes en navigation
-// privée, trente et une secondes de jeu chacun — donnaient le boost maximum
-// (×3) à vie. C'était la meilleure stratégie du concours, et elle battait le
-// recrutement de vrais potes. La commission, elle, dédoublonnait déjà par
-// appareil (vue `concours_joueurs`) : le boost était la moitié oubliée de la
-// même règle.
-// Repli sur le pseudo pour les scores d'avant la colonne `appareil`, et on ne
-// se compte jamais soi-même — ni sous son pseudo, ni sous son appareil.
 export async function potesActifs(code, moi) {
-  const min = window.CONFIG.boostLigueDureeS || 30;
-  const rows = await get("ligue_scores", `?code=eq.${encodeURIComponent(code)}&duree_s=gte.${min}&select=pseudo,appareil&limit=2000`);
-  if (!rows) return null;
-  const mien = joueurId();
-  const vus = new Set();
+  const rows = await rpc("ligue_presences", { p_code: code, p_appareil: joueurId(), p_min: window.CONFIG.boostLigueDureeS || 30 });
+  return rows ? compterPersonnes(rows, moi) : null;
+}
+// ⚠️ ON COMPTE DES PERSONNES, ni des pseudos ni des appareils. Compter les
+// pseudos : vingt pseudos sur UN téléphone donnaient le boost maximum. Compter
+// les appareils (13 novembre → 23 décembre 2026) : un seul joueur sur huit
+// téléphones comptait pour huit. Une personne = UN pseudo ET UN téléphone, sans
+// que l'un ou l'autre serve deux fois : c'est le plus grand nombre de couples
+// possibles (couplage maximum). Un téléphone prêté à des potes qui ont aussi le
+// leur ne les confond pas. Un score d'avant la colonne `appareil` (tel null)
+// vaut un téléphone propre à son pseudo. On ne se compte jamais soi-même.
+export function compterPersonnes(rows, moi) {
+  const tels = new Map();
   for (const r of rows) {
-    if (r.pseudo === moi) continue;
-    if (mien && r.appareil === mien) continue;
-    vus.add(r.appareil || `pseudo:${r.pseudo}`);
+    if (r.pseudo === moi || r.moi) continue;
+    if (!tels.has(r.pseudo)) tels.set(r.pseudo, new Set());
+    tels.get(r.pseudo).add(r.tel === null || r.tel === undefined ? `pseudo:${r.pseudo}` : r.tel);
   }
-  return [...vus];
+  const pris = new Map(); // téléphone → pseudo
+  const placer = (pseudo, vus) => {
+    for (const t of tels.get(pseudo)) {
+      if (vus.has(t)) continue;
+      vus.add(t);
+      if (!pris.has(t) || placer(pris.get(t), vus)) { pris.set(t, pseudo); return true; }
+    }
+    return false;
+  };
+  for (const pseudo of tels.keys()) placer(pseudo, new Set());
+  return [...pris.values()];
 }
 
 // Le FANTÔME de la ligue : la meilleure course (avec trace) sur CETTE route.

@@ -29,6 +29,9 @@ async function scenario({ largeur, hauteur, avecLigue, nom }) {
   // Rien ne sort : toute requête vers la base est servie ici, et toute écriture notée.
   await contexte.route(/supabase\.co/, async (route) => {
     const r = route.request(), u = new URL(r.url()), table = u.pathname.split("/").pop(), q = u.searchParams;
+    // Le bonus : lignes de `ligue_presences` (pseudo, numéro de téléphone, moi).
+    // Hugo a DEUX téléphones et ne compte qu'une fois.
+    if (table === "ligue_presences") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([["pmc", 1], ["lola", 2], ["sam", 2], ["nina", 2], ["yanis", 2], ["tom", 3], ["hugo", 4], ["hugo", 5]].map(([pseudo, tel]) => ({ pseudo, tel, moi: tel === 1 }))) });
     if (r.method() !== "GET") { if (table === "ligue_scores") ecrits.push(JSON.parse(r.postData())); return route.fulfill({ status: 201, body: "" }); }
     let corps = [];
     if (table === "concours") corps = [{ id: 1, debut: "2026-11-02T07:00:00Z", fin: "2026-11-22T11:00:00Z", plafond_score: 95000, commission: 0.1 }];
@@ -36,7 +39,6 @@ async function scenario({ largeur, hauteur, avecLigue, nom }) {
     // Sept pseudos pour QUATRE téléphones : lola, sam, nina et yanis sortent
     // tous du même (« la ferme de potes »). Le boost doit donc compter 3 potes
     // et non 6 — c'est la faille trouvée par l'audit à l'aveugle du 13 novembre.
-    else if (table === "ligue_scores" && avecLigue) corps = [["pmc", "tel-pmc"], ["lola", "tel-ferme"], ["sam", "tel-ferme"], ["nina", "tel-ferme"], ["yanis", "tel-ferme"], ["tom", "tel-tom"], ["hugo", "tel-hugo"]].map(([pseudo, appareil], i) => ({ pseudo, appareil, metres: 5000 - i * 500, potes: 1, trace: null }));
     else if (table === "concours_ligues") corps = [{ code: "GROS", nom: "Les quinze", joueurs: 15, total: 170000 }, { code: "ESSAI", nom: "Ligue d'essai", joueurs: 7, total: 20000 }];
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(corps) });
   });

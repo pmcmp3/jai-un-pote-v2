@@ -133,4 +133,55 @@ let victime = true;
 try { await db.exec(`insert into public.ligue_scores (code, pseudo, metres, potes, mode, duree_s, appareil) values ('BRUNO', 'victime', 9000, 5, 'course', 170, 'tel-victime')`); } catch (e) { victime = false; }
 ok(victime, "le joueur dont on a inondé le pseudo enregistre quand même son score");
 
-verdict(ko === 0, ko === 0 ? "le SQL du concours : classement, plafonds et confidentialité" : `${ko} problème(s) dans le SQL du concours`);
+// --- Les ligues fermées (23 décembre 2026) --------------------------------
+// Le nom d'une ligue est public (classement) : il ne doit plus ouvrir la porte.
+const coller = async (f) => db.exec(readFileSync(join(SQL, f), "utf8").replace(/notify pgrst[^;]*;/g, ""));
+const enAnon = async (sql) => { await db.exec("set role anon"); try { return { r: (await db.query(sql)).rows }; } catch (e) { return { e: e.message }; } finally { await db.exec("reset role"); } };
+const appel = async (fn, ...a) => { const x = await enAnon(`select public.${fn}(${a.map((v) => (v === null ? "null" : `'${v}'`)).join(", ")}) as v`); return x.e ? { erreur: `SQL : ${x.e}` } : x.r[0].v; };
+const score = (code, pseudo, tel, metres = 500) => enAnon(`insert into public.ligue_scores (code, pseudo, metres, potes, mode, duree_s, appareil) values ('${code}', '${pseudo}', ${metres}, 1, 'course', 60, ${tel ? `'${tel}'` : "null"})`);
+await db.exec(`
+  insert into public.ligues (code, nom, createur) values ('PMCMP', 'Démo', 'pmc') on conflict do nothing;
+  insert into public.ligues (code, nom, createur) values ('CRECY', 'Crécy', 'mila');
+  insert into public.ligue_membres (code, pseudo) values ('CRECY', 'mila'), ('CRECY', 'jamaisjoue');
+  insert into public.ligue_scores (code, pseudo, metres, potes, mode, duree_s, appareil) values ('CRECY', 'mila', 900, 1, 'course', 60, 'tel-mila');
+`);
+for (const tour of [1, 2]) {
+  try { await coller("LIGUES-FERMEES-1-A-COLLER.sql"); if (tour === 1) { const a = await enAnon("insert into public.ligue_membres (code, pseudo) values ('CRECY', 'ancienjeu')"); ok(!a.e, "entre les deux fichiers, le jeu déjà en ligne marche encore", a.e); } await coller("LIGUES-FERMEES-2-A-COLLER.sql"); ok(true, `ligues fermées : les deux fichiers passent (${tour})`); }
+  catch (e) { ok(false, `ligues fermées, passage ${tour}`, e.message); }
+}
+const [{ secret }] = await q("select secret from public.ligue_secrets where code = 'CRECY'");
+ok(/^[A-HJ-NP-Z2-9]{8}$/.test(secret), "chaque ligue a un secret de 8 caractères");
+for (const [sql, quoi] of [
+  ["select * from public.ligue_secrets", "les secrets sont illisibles"], ["select * from public.ligue_appareils", "les appareils sont illisibles"],
+  ["select appareil from public.ligue_scores", "l'appareil d'un score est illisible"], ["select public.ligue_nouveau_secret()", "la fabrique de secrets est fermée"],
+  ["insert into public.ligue_membres (code, pseudo) values ('CRECY', 'pirate')", "impossible de s'inscrire à la main"],
+  ["insert into public.ligues (code, nom, createur) values ('PIRATE', 'x', 'x')", "impossible de créer une ligue à la main"],
+]) ok(Boolean((await enAnon(sql)).e), quoi);
+ok(!(await enAnon("select pseudo, code, metres, trace, graine, created_at from public.ligue_scores")).e, "les autres colonnes des scores se lisent toujours");
+let v = await appel("ligue_rejoindre", "CRECY", "intrus", null, "tel-intrus");
+ok(v.erreur === "fermee" && !v.secret, "le nom de la ligue ne fait plus entrer", JSON.stringify(v));
+ok((await appel("ligue_rejoindre", "CRECY", "mila", null, "tel-intrus")).erreur === "fermee", "ni le nom avec le pseudo d'un membre qui a déjà couru");
+ok((await appel("ligue_rejoindre", "CRECY", null, null, "tel-intrus")).erreur === "fermee", "regarder l'invitation par le nom ne donne pas le secret");
+ok((await appel("ligue_rejoindre", "RIEN", "x", null, "t")).erreur === "inexistante", "une ligue inconnue le dit");
+v = await appel("ligue_rejoindre", "CRECY", "mila", null, "tel-mila");
+ok(v.secret === secret && v.pris === true, "un membre retrouve le secret de sa ligue", JSON.stringify(v));
+ok((await appel("ligue_rejoindre", "CRECY", "jamaisjoue", null, "tel-jj")).secret === secret, "un membre qui n'a jamais couru n'est pas enfermé dehors");
+ok((await appel("ligue_rejoindre", "CRECY", "jamaisjoue", null, "tel-autre")).erreur === "fermee", "mais son pseudo ne sert qu'une fois");
+v = await appel("ligue_rejoindre", secret.toLowerCase());
+ok(v.code === "CRECY" && v.nom === "Crécy", "le lien montre la ligue avant le pseudo");
+v = await appel("ligue_rejoindre", secret, "pote", null, "tel-pote");
+ok(v.code === "CRECY" && v.pris === false, "le secret fait entrer", JSON.stringify(v));
+ok(!(await appel("ligue_rejoindre", "PMCMP", "curieux", null, "tel-c")).erreur, "la démo reste ouverte à tous");
+{ const s = await score("CRECY", "pote", "tel-pote"); ok(!s.e, "un membre envoie son score", s.e); } await score("CRECY", "intrus", "tel-intrus", 777); await score("CRECY", "fantome", null, 778);
+const chute = await q("select code from public.ligue_scores where pseudo in ('intrus', 'fantome')");
+ok(chute.length === 2 && chute.every((x) => x.code === "PMCMP"), "le score d'un non-membre part au général, pas dans la ligue", JSON.stringify(chute));
+const pres = (await enAnon("select * from public.ligue_presences('CRECY', 'tel-mila')")).r || [];
+ok(pres.length === 2 && pres.find((x) => x.pseudo === "mila").moi && !pres.find((x) => x.pseudo === "pote").moi && !JSON.stringify(pres).includes("tel-"), "le bonus compte les membres sans montrer leurs téléphones", JSON.stringify(pres));
+v = await appel("ligue_creer", "NEUVE", "Neuve", "zoe", null, "tel-zoe");
+ok(v.code === "NEUVE" && v.secret && v.secret !== "NEUVE", "créer donne le secret au créateur", JSON.stringify(v));
+ok((await appel("ligue_creer", "NEUVE", "Neuve", "max", null, "tel-max")).erreur === "pris", "un nom déjà pris est refusé");
+await db.exec("update public.ligues set plafond = 1 where code = 'NEUVE'");
+ok((await appel("ligue_rejoindre", v.secret, "max", null, "tel-max")).erreur === "complete", "une ligue pleine le dit");
+ok((await enAnon("select * from public.concours_joueurs")).r, "le classement du concours se lit toujours");
+
+verdict(ko === 0, ko === 0 ? "le SQL du concours : classement, plafonds, confidentialité et ligues fermées" : `${ko} problème(s) dans le SQL du concours`);

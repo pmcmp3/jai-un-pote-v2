@@ -147,7 +147,7 @@ grant select on public.concours_joueurs to anon;
 -- Cadence : une course dure 173 s. Un joueur qui meurt tout de suite et relance
 -- peut en enchaîner quelques-unes ; dix en une minute, c'est un script.
 -- ===========================================================================
-create or replace function public.score_vraisemblable() returns trigger language plpgsql as $$
+create or replace function public.score_vraisemblable() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare cap integer; recentes integer;
 begin
   select plafond_score into cap from public.concours where id = 1;

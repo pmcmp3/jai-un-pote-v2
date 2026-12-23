@@ -187,5 +187,5 @@ Pour savoir où le poser : `node outils/plafond.mjs` dans le terminal.
 >
 > C'est par là : https://pmcmp3.github.io/jai-un-pote-v2/
 
-Pour inviter dans une ligue précise, le jeu fabrique lui-même le lien avec le code
-(`?ligue=XXXXX`) : c'est le bouton « Inviter tes potes ».
+Pour inviter dans une ligue précise, le jeu fabrique lui-même le lien avec son code secret
+(`?ligue=xxxxxxxx`, le nom ne suffit plus à entrer) : c'est le bouton « Inviter tes potes ».

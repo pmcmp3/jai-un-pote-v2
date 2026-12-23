@@ -1538,3 +1538,14 @@ le plus important ».
   directement sur le site ». La page d'avant le lancement est réécrite à la même adresse : chiffres
   de la période, faits à raconter avec image story, dernières courses, classement, provenances,
   parcours, tenue en course. Aucun changement dans la base.
+
+## 23 décembre 2026 — les ligues sont fermées
+
+- Une fan : « est ce que y a des inconnus qui peuvent rejoindre notre ligue ? ». Oui : le code était
+  le nom, et le nom est au classement. Paul : « Ferme les ligues ».
+- Le nom reste l'identifiant public (changer les codes aurait changé les routes et vidé les
+  classements en plein concours) ; un secret séparé, dans le lien, fait entrer. Les membres en place
+  restent et reçoivent leur nouveau lien. Les anciens liens par le nom ne font plus entrer personne.
+- Le bonus compte des personnes, plus des appareils.
+- Trouvé au banc d'essai : l'appareil devenu illisible, le contrôle des scores (qui le lit avec les
+  droits du joueur) aurait refusé TOUS les scores. Il tourne maintenant avec ses propres droits.

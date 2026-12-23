@@ -200,7 +200,7 @@ update public.ligues set concours = false
 -- intraçable, juste avant la clôture.
 -- En comptant par APPAREIL, celui qui inonde se bride lui-même.
 -- ===========================================================================
-create or replace function public.score_vraisemblable() returns trigger language plpgsql as $$
+create or replace function public.score_vraisemblable() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare cap integer; recentes integer;
 begin
   select plafond_score into cap from public.concours where id = 1;

@@ -35,6 +35,16 @@ if [ "${VERIF:-1}" = "1" ]; then
   npm run verif || { echo "❌ Le filet a trouvé un problème : rien n'est mis en ligne."; exit 1; }
 fi
 
+# Ligues fermées (23 décembre 2026) : le jeu passe par des fonctions de la base.
+# Sans elles, plus personne ne pourrait créer ni rejoindre une ligue. Lecture
+# seule : sans pseudo, `ligue_rejoindre` n'écrit rien.
+API=$(sed -n 's/^ *apiBase: *"\([^"]*\)".*/\1/p' public/config.js)
+CLE=$(sed -n 's/^ *apiKey: *"\([^"]*\)".*/\1/p' public/config.js)
+ETAT=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/rpc/ligue_rejoindre" -H "apikey: $CLE" -H "Authorization: Bearer $CLE" -H 'Content-Type: application/json' -d '{"p_cle":"PMCMP"}' || true)
+if [ "$ETAT" != "200" ]; then
+  echo "❌ Colle d'abord supabase/LIGUES-FERMEES-1-A-COLLER.sql dans Supabase (réponse : $ETAT). Rien n'est mis en ligne."; exit 1
+fi
+
 # 0. Source : historique normal (pas de snapshot orphelin, le dépôt est neuf).
 git add -A
 git commit -q -m "$MSG" || echo "→ rien à committer sur $BRANCHE"
